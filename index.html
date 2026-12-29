@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="my" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#FF6B00" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>StyleCraft Studio — AI Video PWA</title>
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;600;700;800&family=Outfit:wght@500;700;800;900&family=Padauk:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+  <!-- PIN Lock Screen -->
+  <div id="pinOverlay" class="pin-overlay">
+    <form id="pinForm" class="pin-card" autocomplete="off">
+      <div class="brand-mark lg">SC</div>
+      <h1>StyleCraft Studio</h1>
+      <p class="muted">35s Men's Fashion Commercial Engine</p>
+
+      <div class="field-group">
+        <label for="apiUrlInput">Worker API URL</label>
+        <input id="apiUrlInput" type="url" required value="https://stylecraft-api.sanlinnaung4523.workers.dev" placeholder="https://stylecraft-api...workers.dev" />
+      </div>
+
+      <div class="field-group">
+        <label for="pinInput">Studio PIN</label>
+        <input id="pinInput" type="password" required inputmode="numeric" autocomplete="current-password" placeholder="••••••" />
+      </div>
+
+      <div id="pinError" class="error-box hidden" role="alert"></div>
+
+      <button id="pinSubmitBtn" type="submit" class="btn btn-primary btn-full">Unlock Studio</button>
+    </form>
+  </div>
+
+  <!-- App Shell -->
+  <div id="appShell" class="app-shell hidden">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand-mark">SC</div>
+        <div class="brand-title">
+          <strong>StyleCraft</strong>
+          <span>STUDIO</span>
+        </div>
+      </div>
+
+      <nav class="main-nav" id="mainNav">
+        <button type="button" class="nav-btn active" data-view="studio">Studio</button>
+        <button type="button" class="nav-btn" data-view="projects">Projects</button>
+        <button type="button" class="nav-btn" data-view="calendar">60-Day Plan</button>
+        <button type="button" class="nav-btn" data-view="renders">
+          Renders <span id="renderQueueBadge" class="badge-pill hidden">0</span>
+        </button>
+      </nav>
+
+      <div class="topbar-right">
+        <button id="themeToggleBtn" type="button" class="icon-btn" title="Dark / Light Mode" aria-label="Toggle Dark or Light Mode">☀️</button>
+        <button id="logoutBtn" type="button" class="icon-btn" title="Lock Studio" aria-label="Lock Studio">🔒</button>
+      </div>
+    </header>
+
+    <!-- Main Views -->
+    <main class="main-content">
+
+      <!-- VIEW 1: STUDIO EDITOR -->
+      <section id="view-studio" class="view active">
+        <div class="studio-toolbar">
+          <div class="toolbar-title-wrap">
+            <input id="projectTitleInput" type="text" class="title-input" placeholder="Project Title..." />
+            <span id="projectStatusPill" class="status-pill status-draft">DRAFT</span>
+          </div>
+          <div class="toolbar-actions">
+            <button id="btnNewProject" type="button" class="btn btn-ghost">+ New</button>
+            <button id="btnSaveProject" type="button" class="btn btn-secondary">💾 Save</button>
+            <button id="btnRenderVideo" type="button" class="btn btn-primary">🎬 Render MP4</button>
+          </div>
+        </div>
+
+        <div id="activeRenderBanner" class="render-banner hidden">
+          <div class="render-banner-info">
+            <span class="pulse-dot"></span>
+            <span id="activeRenderText">Queued on GitHub Actions...</span>
+          </div>
+          <div class="render-banner-actions">
+            <button id="btnBannerWatch" type="button" class="btn btn-sm btn-primary hidden">▶ Watch MP4</button>
+            <a id="btnBannerDownload" class="btn btn-sm btn-secondary hidden" target="_blank" rel="noopener" download>⬇ Download</a>
+          </div>
+        </div>
+
+        <div class="studio-grid">
+          <!-- Left: 9:16 Live Preview -->
+          <div class="preview-column">
+            <div class="scene-bar" id="sceneBar">
+              <button type="button" class="scene-btn active" data-scene="hook">Hook</button>
+              <button type="button" class="scene-btn" data-scene="0">Look 1</button>
+              <button type="button" class="scene-btn" data-scene="1">Look 2</button>
+              <button type="button" class="scene-btn" data-scene="2">Look 3</button>
+              <button type="button" class="scene-btn" data-scene="outro">Outro</button>
+            </div>
+
+            <div class="preview-stage-wrap">
+              <div id="previewFrame" class="preview-frame theme-orange_black">
+                <div id="previewContent" class="preview-content"></div>
+                <div id="safeZoneOverlay" class="safe-zone-overlay hidden">
+                  <div class="sz-top">TOP SAFE ZONE (Search / Tabs)</div>
+                  <div class="sz-right"><span>❤️</span><span>💬</span><span>🔖</span><span>↗️</span></div>
+                  <div class="sz-bottom">BOTTOM SAFE ZONE (Caption / Audio)</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="preview-footer">
+              <button id="toggleSafeZoneBtn" type="button" class="btn btn-sm btn-ghost">📐 Safe Zone: OFF</button>
+              <span id="spotlightHint" class="muted small">Tap photo in Look 1–3 to set Spotlight</span>
+            </div>
+          </div>
+
+          <!-- Right: Tabbed Inspector -->
+          <div class="editor-column">
+            <div class="subtab-bar" id="editorSubTabs">
+              <button type="button" class="subtab-btn active" data-tab="ai">✨ AI &amp; Hook</button>
+              <button type="button" class="subtab-btn" data-tab="look-0">Look 1</button>
+              <button type="button" class="subtab-btn" data-tab="look-1">Look 2</button>
+              <button type="button" class="subtab-btn" data-tab="look-2">Look 3</button>
+              <button type="button" class="subtab-btn" data-tab="brand">🎵 Audio &amp; Brand</button>
+            </div>
+
+            <!-- SUBTAB: AI & HOOK -->
+            <div id="tab-ai" class="subtab-panel active">
+              <div class="card accent-card">
+                <div class="card-head">
+                  <h3>✨ Gemini AI Script Generator</h3>
+                  <span class="muted small">35s Viral Burmese Script</span>
+                </div>
+                <div class="field-group">
+                  <label for="aiTopicInput">Video Topic / Idea</label>
+                  <input id="aiTopicInput" type="text" placeholder="ဥပမာ - 5'4'' ယောက်ျားလေးတွေအတွက် Style Pant တွဲနည်း ၃ မျိုး" />
+                </div>
+                <div class="row-2">
+                  <div class="field-group">
+                    <label for="aiModeSelect">Video Mode</label>
+                    <select id="aiModeSelect">
+                      <option value="wardrobe_3looks">3 Looks Wardrobe</option>
+                      <option value="do_dont">Do vs Don't</option>
+                      <option value="zoom_detail">Zoom Fit Detail</option>
+                    </select>
+                  </div>
+                  <div class="field-group">
+                    <label for="aiNotesInput">Extra Notes (Optional)</label>
+                    <input id="aiNotesInput" type="text" placeholder="Cropped jacket, white sneakers..." />
+                  </div>
+                </div>
+                <button id="btnGenerateAI" type="button" class="btn btn-primary btn-full">⚡ Generate Script with Gemini</button>
+
+                <div id="tiktokCaptionWrap" class="caption-box hidden">
+                  <div class="caption-head">
+                    <strong>TikTok Caption</strong>
+                    <button id="btnCopyCaption" type="button" class="btn btn-sm btn-ghost">📋 Copy</button>
+                  </div>
+                  <textarea id="tiktokCaptionBox" rows="3" readonly></textarea>
+                </div>
+              </div>
+
+              <div class="card">
+                <h3>Video Style &amp; Format</h3>
+                <div class="row-3">
+                  <div class="field-group">
+                    <label for="propModeSelect">Mode</label>
+                    <select id="propModeSelect">
+                      <option value="wardrobe_3looks">3 Looks</option>
+                      <option value="do_dont">Do / Don't</option>
+                      <option value="zoom_detail">Zoom Detail</option>
+                    </select>
+                  </div>
+                  <div class="field-group">
+                    <label for="propThemeSelect">Color Theme</label>
+                    <select id="propThemeSelect">
+                      <option value="orange_black">Orange &amp; Black</option>
+                      <option value="editorial_minimal">Editorial Minimal</option>
+                      <option value="warm_luxury">Warm Luxury</option>
+                      <option value="cyber_slate">Cyber Slate</option>
+                    </select>
+                  </div>
+                  <div class="field-group">
+                    <label for="propFpsSelect">FPS</label>
+                    <select id="propFpsSelect">
+                      <option value="30">30 fps (Fast)</option>
+                      <option value="60">60 fps (Ultra Smooth)</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card">
+                <h3>Hook (0–3s) &amp; Outro (30–35s)</h3>
+                <div class="field-group">
+                  <label for="hookTitleInput">Hook Title</label>
+                  <input id="hookTitleInput" type="text" />
+                </div>
+                <div class="row-2">
+                  <div class="field-group">
+                    <label for="hookHighlightInput">Hook Highlight Box</label>
+                    <input id="hookHighlightInput" type="text" />
+                  </div>
+                  <div class="field-group">
+                    <label for="hookSubtitleInput">Hook Subtitle</label>
+                    <input id="hookSubtitleInput" type="text" />
+                  </div>
+                </div>
+                <div class="row-2">
+                  <div class="field-group">
+                    <label for="outroQuestionInput">Outro Question</label>
+                    <input id="outroQuestionInput" type="text" />
+                  </div>
+                  <div class="field-group">
+                    <label for="outroSubtextInput">Outro Comment CTA</label>
+                    <input id="outroSubtextInput" type="text" />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- SUBTAB: LOOK 1 / 2 / 3 (Shared Dynamic Form) -->
+            <div id="tab-look" class="subtab-panel">
+              <div class="card">
+                <div class="card-head">
+                  <h3 id="activeLookHeading">Look 01 Photo &amp; Framing</h3>
+                  <label class="btn btn-sm btn-primary upload-label">
+                    📷 Upload Photo
+                    <input id="lookPhotoFile" type="file" accept="image/*" hidden />
+                  </label>
+                </div>
+
+                <div class="photo-row">
+                  <img id="lookPhotoThumb" class="photo-thumb" src="" alt="Look preview" />
+                  <div class="photo-controls">
+                    <div class="field-group">
+                      <label for="lookImageUrl">Image URL (Auto-filled after Upload)</label>
+                      <input id="lookImageUrl" type="url" placeholder="https://..." />
+                    </div>
+                    <div class="field-group">
+                      <label for="lookCropY">Vertical Crop Position: <strong id="lookCropYVal">20%</strong></label>
+                      <input id="lookCropY" type="range" min="0" max="100" step="1" value="20" />
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Do vs Don't extra compare image -->
+                <div id="doDontCompareBox" class="compare-box hidden">
+                  <div class="card-head">
+                    <strong>❌ DON'T Comparison Photo (Split-Scanner)</strong>
+                    <label class="btn btn-sm btn-secondary upload-label">
+                      📷 Upload Bad Fit
+                      <input id="lookBadPhotoFile" type="file" accept="image/*" hidden />
+                    </label>
+                  </div>
+                  <div class="field-group">
+                    <label for="lookBadImageUrl">DON'T Photo URL</label>
+                    <input id="lookBadImageUrl" type="url" placeholder="https://..." />
+                  </div>
+                  <div class="row-2">
+                    <div class="field-group">
+                      <label for="lookBadLabel">DON'T Label</label>
+                      <input id="lookBadLabel" type="text" placeholder="DON'T: ရှည်လွန်းတဲ့အင်္ကျီ" />
+                    </div>
+                    <div class="field-group">
+                      <label for="lookGoodLabel">DO Label</label>
+                      <input id="lookGoodLabel" type="text" placeholder="DO: Cropped Fit 1/3" />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card">
+                <h3>Outfit Text &amp; Color Palette</h3>
+                <div class="row-2">
+                  <div class="field-group">
+                    <label for="lookBadge">Badge</label>
+                    <input id="lookBadge" type="text" placeholder="LOOK 01" />
+                  </div>
+                  <div class="field-group">
+                    <label for="lookVibeTag">Vibe Tag</label>
+                    <input id="lookVibeTag" type="text" placeholder="SMART CASUAL" />
+                  </div>
+                </div>
+                <div class="row-2">
+                  <div class="field-group">
+                    <label for="lookTitle">Outfit Title</label>
+                    <input id="lookTitle" type="text" />
+                  </div>
+                  <div class="field-group">
+                    <label for="lookHighlightWord">Highlight Word</label>
+                    <input id="lookHighlightWord" type="text" />
+                  </div>
+                </div>
+                <div class="field-group">
+                  <label for="lookTip">Styling Tip (Burmese)</label>
+                  <textarea id="lookTip" rows="2"></textarea>
+                </div>
+                <div class="field-group">
+                  <label>Outfit Color Dots (3 Swatches)</label>
+                  <div class="color-dots-row">
+                    <input id="lookColor0" type="color" value="#111111" aria-label="Color dot 1" />
+                    <input id="lookColor1" type="color" value="#F5F5F4" aria-label="Color dot 2" />
+                    <input id="lookColor2" type="color" value="#FF6B1A" aria-label="Color dot 3" />
+                  </div>
+                </div>
+              </div>
+
+              <div class="card">
+                <h3>🎯 Zoom Spotlight Detail</h3>
+                <div class="field-group">
+                  <label for="spotCalloutLabel">Callout Label</label>
+                  <input id="spotCalloutLabel" type="text" placeholder="1/3 Top : 2/3 Leg Ratio" />
+                </div>
+                <div class="row-3">
+                  <div class="field-group">
+                    <label for="spotX">X: <strong id="spotXVal">0.50</strong></label>
+                    <input id="spotX" type="range" min="0.1" max="0.9" step="0.02" value="0.5" />
+                  </div>
+                  <div class="field-group">
+                    <label for="spotY">Y: <strong id="spotYVal">0.45</strong></label>
+                    <input id="spotY" type="range" min="0.1" max="0.9" step="0.02" value="0.45" />
+                  </div>
+                  <div class="field-group">
+                    <label for="spotZoom">Zoom: <strong id="spotZoomVal">1.75x</strong></label>
+                    <input id="spotZoom" type="range" min="1.2" max="2.6" step="0.05" value="1.75" />
+                  </div>
+                </div>
+              </div>
+
+              <details class="card fx-details">
+                <summary>⚡ Modular Animation FX Overrides</summary>
+                <div class="fx-body">
+                  <div class="row-3">
+                    <div class="field-group">
+                      <label for="fxEntryLayout">Entry Layout</label>
+                      <select id="fxEntryLayout">
+                        <option value="rounded-card-blur">Rounded Card Blur</option>
+                        <option value="fullscreen-kenburns">Fullscreen KenBurns</option>
+                        <option value="3d-tilt-float">3D Tilt Float</option>
+                        <option value="zoom-spotlight">Zoom Spotlight</option>
+                        <option value="split-scanner">Split Scanner</option>
+                      </select>
+                    </div>
+                    <div class="field-group">
+                      <label for="fxMidLayout">Mid Layout</label>
+                      <select id="fxMidLayout">
+                        <option value="3d-tilt-float">3D Tilt Float</option>
+                        <option value="rounded-card-blur">Rounded Card Blur</option>
+                        <option value="fullscreen-kenburns">Fullscreen KenBurns</option>
+                        <option value="zoom-spotlight">Zoom Spotlight</option>
+                        <option value="split-scanner">Split Scanner</option>
+                      </select>
+                    </div>
+                    <div class="field-group">
+                      <label for="fxDetailLayout">Detail Layout</label>
+                      <select id="fxDetailLayout">
+                        <option value="zoom-spotlight">Zoom Spotlight</option>
+                        <option value="split-scanner">Split Scanner</option>
+                        <option value="3d-tilt-float">3D Tilt Float</option>
+                        <option value="fullscreen-kenburns">Fullscreen KenBurns</option>
+                        <option value="rounded-card-blur">Rounded Card Blur</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div class="row-2">
+                    <div class="field-group">
+                      <label for="fxTextMotion">Text Motion</label>
+                      <select id="fxTextMotion">
+                        <option value="mask-slide-up">Mask Slide Up</option>
+                        <option value="kinetic-word-pop">Kinetic Word Pop</option>
+                        <option value="badges-callouts">Badges Callouts</option>
+                        <option value="highlight-box">Highlight Box</option>
+                        <option value="blur-3d-flip">Blur 3D Flip</option>
+                      </select>
+                    </div>
+                    <div class="field-group">
+                      <label for="fxTransitionIn">Transition In</label>
+                      <select id="fxTransitionIn">
+                        <option value="zoom-motion-blur">Zoom Motion Blur</option>
+                        <option value="whip-pan-blur">Whip Pan Blur</option>
+                        <option value="light-leak-flash">Light Leak Flash</option>
+                                                <option value="micro-camera-shake">Micro Camera Shake</option>
+                        <option value="clean-editorial-wipe">Clean Editorial Wipe</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+              </details>
+            </div>
+
+            <!-- SUBTAB: AUDIO & BRAND -->
+            <div id="tab-brand" class="subtab-panel">
+              <div class="card">
+                <h3>🏷 Channel Branding &amp; Font</h3>
+                <div class="row-2">
+                  <div class="field-group">
+                    <label for="brandHandle">Channel Handle</label>
+                    <input id="brandHandle" type="text" placeholder="@stylecraft.mm" />
+                  </div>
+                  <div class="field-group">
+                    <label for="brandWatermark">Watermark Text</label>
+                    <input id="brandWatermark" type="text" placeholder="STYLECRAFT" />
+                  </div>
+                </div>
+                <div class="row-2">
+                  <div class="field-group">
+                    <label for="brandFontFamily">Myanmar Font</label>
+                    <select id="brandFontFamily">
+                      <option value="NotoSansMyanmar">Noto Sans Myanmar Bold</option>
+                      <option value="Padauk">Padauk Bold</option>
+                    </select>
+                  </div>
+                  <div class="field-group">
+                    <label for="brandWatermarkOpacity">Watermark Opacity: <strong id="brandOpacityVal">45%</strong></label>
+                    <input id="brandWatermarkOpacity" type="range" min="0" max="1" step="0.05" value="0.45" />
+                  </div>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-head">
+                  <h3>🎵 Background Music &amp; SFX</h3>
+                  <label class="btn btn-sm btn-primary upload-label">
+                    🎵 Upload BGM MP3
+                    <input id="bgmFileInput" type="file" accept="audio/*" hidden />
+                  </label>
+                </div>
+                <div class="field-group">
+                  <label for="audioBgmUrl">Custom BGM URL (Leave blank for built-in BGM)</label>
+                  <div class="input-with-btn">
+                    <input id="audioBgmUrl" type="url" placeholder="Built-in default track" />
+                    <button id="btnClearBgm" class="btn btn-sm btn-ghost" type="button" aria-label="Clear custom BGM">✕</button>
+                  </div>
+                </div>
+                <div class="row-2">
+                  <div class="field-group">
+                    <label for="audioBgmVolume">BGM Volume: <strong id="bgmVolVal">32%</strong></label>
+                    <input id="audioBgmVolume" type="range" min="0" max="1" step="0.02" value="0.32" />
+                  </div>
+                  <div class="field-group">
+                    <label for="audioSfxVolume">SFX Volume: <strong id="sfxVolVal">85%</strong></label>
+                    <input id="audioSfxVolume" type="range" min="0" max="1" step="0.05" value="0.85" />
+                  </div>
+                </div>
+                <label class="checkbox-row">
+                  <input id="audioSfxEnabled" type="checkbox" checked />
+                  <span>Enable Transition Whoosh &amp; Pop Sound Effects</span>
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 2: SAVED PROJECTS -->
+      <section id="view-projects" class="view">
+        <div class="section-header">
+          <div>
+            <h2>Saved Projects</h2>
+            <p class="muted">Supabase Cloud Drafts &amp; Rendered Videos</p>
+          </div>
+          <div class="toolbar-actions">
+            <button id="btnRefreshProjects" type="button" class="btn btn-secondary">↻ Refresh</button>
+            <button id="btnNewProjectFromList" type="button" class="btn btn-primary">+ New Project</button>
+          </div>
+        </div>
+        <div id="projectsGrid" class="cards-grid"></div>
+      </section>
+
+      <!-- VIEW 3: 60-DAY CONTENT CALENDAR -->
+      <section id="view-calendar" class="view">
+        <div class="section-header">
+          <div>
+            <h2>60-Day Pre-Launch Calendar</h2>
+            <p id="calendarStats" class="muted">0 / 60 days planned</p>
+          </div>
+          <div class="toolbar-actions">
+            <button id="btnSeedCalendar" type="button" class="btn btn-primary">⚡ Load 60-Day Starter Plan</button>
+            <button id="btnRefreshCalendar" type="button" class="btn btn-secondary">↻ Refresh</button>
+          </div>
+        </div>
+
+        <div class="filter-bar" id="calendarFilters">
+          <button type="button" class="filter-btn active" data-filter="all">All</button>
+          <button type="button" class="filter-btn" data-filter="planned">Planned</button>
+          <button type="button" class="filter-btn" data-filter="draft">Draft</button>
+          <button type="button" class="filter-btn" data-filter="rendered">Rendered</button>
+          <button type="button" class="filter-btn" data-filter="posted">Posted</button>
+        </div>
+
+        <div id="calendarGrid" class="calendar-grid"></div>
+      </section>
+
+      <!-- VIEW 4: RENDER QUEUE -->
+      <section id="view-renders" class="view">
+        <div class="section-header">
+          <div>
+            <h2>Cloud Render Queue</h2>
+            <p class="muted">1080×1920 H.264 MP4 Exports (GitHub Actions → Supabase)</p>
+          </div>
+          <button id="btnRefreshRenders" type="button" class="btn btn-secondary">↻ Refresh</button>
+        </div>
+        <div id="rendersList" class="renders-list"></div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- Video Player Modal -->
+  <div id="videoModal" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <strong id="videoModalTitle">Rendered MP4 Preview</strong>
+        <button id="btnCloseVideoModal" type="button" class="icon-btn" aria-label="Close video preview">✕</button>
+      </div>
+      <div class="modal-video-wrap">
+        <video id="modalVideoPlayer" controls playsinline></video>
+      </div>
+      <div class="modal-actions">
+        <button id="btnCopyMp4Url" type="button" class="btn btn-secondary">🔗 Copy Link</button>
+        <a id="modalDownloadLink" class="btn btn-primary" target="_blank" rel="noopener" download>⬇ Download MP4</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Stack -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <script src="defaults.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
