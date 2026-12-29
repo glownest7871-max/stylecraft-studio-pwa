@@ -1,16 +1,18 @@
 {
+  "id": "/",
   "name": "StyleCraft Studio",
   "short_name": "StyleCraft",
   "description": "35s Fashion Commercial AI Video Studio",
-  "start_url": "/",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "orientation": "any",
   "background_color": "#0F0F12",
   "theme_color": "#FF6B00",
   "icons": [
     {
-      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='112' fill='%23111115'/%3E%3Crect x='36' y='36' width='440' height='440' rx='88' fill='none' stroke='%23FF6B00' stroke-width='20'/%3E%3Ctext x='50%25' y='56%25' text-anchor='middle' dominant-baseline='middle' font-family='sans-serif' font-weight='900' font-size='210' fill='%23FF6B00'%3ESC%3C/text%3E%3C/svg%3E",
-      "sizes": "512x512",
+      "src": "icon.svg",
+      "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
     }
