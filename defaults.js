@@ -1,6 +1,6 @@
 /**
  * StyleCraft Studio — Audited Default Props (100% matched to src/schema.ts)
- * 1-Click Motion Graphics Presets & 60-Day Myanmar Men's Fashion Calendar
+ * Smart Auto/Manual Motion Graphics Presets & 60-Day Myanmar Men's Fashion Calendar
  */
 
 window.STYLECRAFT_DEFAULTS = {
@@ -219,6 +219,104 @@ window.STYLECRAFT_DEFAULTS = {
     },
   },
 
+  pickAutoMotionPreset(topicText, mode, props) {
+    // Prioritize actual user Topic + Hook first so default placeholder blocks never override it
+    const primaryText = `${topicText || ""} ${props?.hookTitle || ""} ${props?.hookHighlight || ""}`.toLowerCase();
+    const blocksText = (props?.blocks || [])
+      .map((b) => `${b.title || ""} ${b.vibeTag || ""}`)
+      .join(" ")
+      .toLowerCase();
+
+    const matchByText = (text) => {
+      const has = (re) => re.test(text);
+
+      // 1. DO vs DON'T mode: ALWAYS choose compare-capable motion styles
+      if (mode === "do_dont") {
+        if (has(/1\/3|2\/3|proportion|rule|ratio|hem|rise|seam|ချုပ်ရိုး|တိုင်း|အချိုး/)) {
+          return {
+            presetKey: "dynamic_mix",
+            reason: "Do/Don't Proportion ခေါင်းစဉ်ဖြစ်လို့ Flip + Polaroid + Blueprint ၃ မျိုး Compare Auto ရွေးပေးထားပါတယ်",
+          };
+        }
+        if (has(/street|vintage|denim|cargo|baggy|hoodie|oversized|sneaker|casual/)) {
+          return {
+            presetKey: "polaroid",
+            reason: "Street / Casual Do-vs-Don't ခေါင်းစဉ်ဖြစ်လို့ 35mm Polaroid Swap ကို Auto ရွေးပေးထားပါတယ်",
+          };
+        }
+        if (has(/contrast|scanner|\bvs\b|ကွာခြား|ဘာကွာ/)) {
+          return {
+            presetKey: "scanner",
+            reason: "တိုက်ရိုက်နှိုင်းယှဉ်ပြမယ့် Do/Don't ခေါင်းစဉ်ဖြစ်လို့ Split Scanner ကို Auto ရွေးပေးထားပါတယ်",
+          };
+        }
+        return null;
+      }
+
+      // 2. ZOOM DETAIL mode: Fit / technical breakdown styles
+      if (mode === "zoom_detail") {
+        if (has(/color|earth|tone|palette|sneaker|watch|belt|bag|accessor|ဖိနပ်|နာရီ|ခါးပတ်|အရောင်/)) {
+          return {
+            presetKey: "bento",
+            reason: "Detail & Accessory ခေါင်းစဉ်ဖြစ်လို့ Bento Grid + Color DNA ကို Auto ရွေးပေးထားပါတယ်",
+          };
+        }
+        return null;
+      }
+
+      // 3. WARDROBE 3 LOOKS mode: Match vibe to topic keywords
+      if (has(/date|dinner|office|old money|luxury|classy|smart|suit|polo|linen|striped|ရုံး|သင်တန်း|ဈေးကြီး/)) {
+        return {
+          presetKey: "editorial",
+          reason: "Smart / Date / Old Money ခေါင်းစဉ်ဖြစ်လို့ Magazine Editorial စတိုင်ကို Auto ရွေးပေးထားပါတယ်",
+        };
+      }
+      if (has(/color|earth|monochrome|navy|olive|beige|charcoal|burgundy|capsule|combo|tone|အရောင်|အတွဲ/)) {
+        return {
+          presetKey: "bento",
+          reason: "Color Combo / Capsule ခေါင်းစဉ်ဖြစ်လို့ Bento Grid + Color DNA ကို Auto ရွေးပေးထားပါတယ်",
+        };
+      }
+      if (has(/street|weekend|night|denim|hoodie|cargo|travel|gym|athleisure|ညဈေး|ခရီး|မိုး/)) {
+        return {
+          presetKey: "polaroid",
+          reason: "Street / Weekend / Casual ခေါင်းစဉ်ဖြစ်လို့ 35mm Polaroid စတိုင်ကို Auto ရွေးပေးထားပါတယ်",
+        };
+      }
+      if (has(/proportion|1\/3|5'4|5’4|height|cropped|အရပ်|ခါးတို/)) {
+        return {
+          presetKey: "blueprint",
+          reason: "အရပ်မြင့်စေမယ့် Proportion / Cropped Fit ခေါင်းစဉ်ဖြစ်လို့ Blueprint HUD ကို Auto ရွေးပေးထားပါတယ်",
+        };
+      }
+      return null;
+    };
+
+    const primaryMatch = matchByText(primaryText);
+    if (primaryMatch) return primaryMatch;
+
+    if (mode === "do_dont") {
+      return {
+        presetKey: "dynamic_mix",
+        reason: "Do/Don't Mode ဖြစ်လို့ DON'T→DO ပုံ ၂ ပုံလုံးပြမယ့် Dynamic Mix (Flip + Polaroid + Blueprint) ကို Auto ရွေးပေးထားပါတယ်",
+      };
+    }
+    if (mode === "zoom_detail") {
+      return {
+        presetKey: "blueprint",
+        reason: "Fit Detail Breakdown ခေါင်းစဉ်ဖြစ်လို့ Blueprint HUD + Proportion Guide ကို Auto ရွေးပေးထားပါတယ်",
+      };
+    }
+
+    const fallbackMatch = matchByText(blocksText);
+    if (fallbackMatch) return fallbackMatch;
+
+    return {
+      presetKey: "dynamic_mix",
+      reason: "3 Looks ခေါင်းစဉ်အတွက် Look 1–3 မတူညီတဲ့ Dynamic Mix စတိုင်ကို Auto ရွေးပေးထားပါတယ်",
+    };
+  },
+
   createDefaultProps() {
     return {
       fps: 30,
@@ -390,4 +488,3 @@ window.STYLECRAFT_DEFAULTS = {
     status: "planned",
   })),
 };
-
