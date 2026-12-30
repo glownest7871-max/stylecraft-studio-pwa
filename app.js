@@ -1,6 +1,5 @@
 /**
- * StyleCraft Studio — PWA Main Logic (Audited Final — Part 1/3)
- * State, Helpers, Schema Normalizer, API Client & PIN Auth
+ * StyleCraft Studio — PWA Main Logic (Audited: 10 Motion Graphics Styles + 1-Click Presets)
  */
 
 const STORAGE_KEYS = {
@@ -23,6 +22,17 @@ const VALID_LAYOUTS = new Set([
   "3d-tilt-float",
   "zoom-spotlight",
   "split-scanner",
+  "3d-card-flip",
+  "magazine-editorial",
+  "bento-grid",
+  "film-polaroid",
+  "blueprint-hud",
+]);
+const COMPARE_LAYOUTS = new Set([
+  "split-scanner",
+  "3d-card-flip",
+  "film-polaroid",
+  "blueprint-hud",
 ]);
 const VALID_TEXT_MOTIONS = new Set([
   "mask-slide-up",
@@ -46,6 +56,7 @@ const state = {
   currentView: "studio",
   currentScene: "hook",
   activeLookIndex: 0,
+  activePreset: "dynamic_mix",
   safeZoneVisible: false,
   currentProjectId: null,
   currentProjectStatus: "draft",
@@ -210,6 +221,95 @@ function sanitizePropsForExport(props) {
   return clean;
 }
 
+function detectActivePreset(props) {
+  const presets = window.STYLECRAFT_DEFAULTS.MOTION_PRESETS || {};
+  const blocks = props?.blocks || [];
+  if (blocks.length !== 3) return "";
+
+  const matchesList = (list) =>
+    Array.isArray(list) &&
+    list.length === 3 &&
+    list.every(
+      (cfg, i) =>
+        blocks[i].entryLayout === cfg.entryLayout &&
+        blocks[i].midLayout === cfg.midLayout &&
+        blocks[i].detailLayout === cfg.detailLayout
+    );
+
+  for (const [key, preset] of Object.entries(presets)) {
+    if (matchesList(preset.blocks) || matchesList(preset.doDontBlocks)) {
+      return key;
+    }
+  }
+  return "";
+}
+
+function syncMotionPresetUI() {
+  const bar = $("motionPresetBar");
+  if (!bar) return;
+  bar.querySelectorAll("[data-preset]").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.preset === state.activePreset);
+  });
+  const presets = window.STYLECRAFT_DEFAULTS.MOTION_PRESETS || {};
+  const descEl = $("motionPresetDesc");
+  if (descEl) {
+    descEl.textContent =
+      state.activePreset && presets[state.activePreset]
+        ? presets[state.activePreset].desc
+        : "Custom per-look Motion Graphics overrides active";
+  }
+}
+
+function applyMotionPreset(presetKey, silent = false) {
+  const presets = window.STYLECRAFT_DEFAULTS.MOTION_PRESETS || {};
+  const preset = presets[presetKey];
+  if (!preset) return;
+
+  const isDoDont = state.props.mode === "do_dont";
+  const blockConfigs = isDoDont && preset.doDontBlocks ? preset.doDontBlocks : preset.blocks;
+
+  state.props.blocks.forEach((blk, idx) => {
+    const cfg = blockConfigs[idx] || blockConfigs[0];
+    if (!cfg) return;
+    blk.entryLayout = cfg.entryLayout;
+    blk.midLayout = cfg.midLayout;
+    blk.detailLayout = cfg.detailLayout;
+    blk.textMotion = cfg.textMotion;
+    blk.transitionIn = cfg.transitionIn;
+  });
+
+  state.activePreset = presetKey;
+  syncMotionPresetUI();
+  syncLookForm();
+  renderPreview();
+
+  if (!silent) {
+    const usesCompare = blockConfigs.some((c) => COMPARE_LAYOUTS.has(c.entryLayout));
+    if (isDoDont && !usesCompare) {
+      toast(
+        `${preset.label} ပြောင်းပြီးပါပြီ (မှတ်ချက်: ဒီစတိုင်က DO ပုံကိုပဲ အဓိကပြပါမယ်)`,
+        "info"
+      );
+    } else {
+      toast(`Motion Style → ${preset.label} ပြောင်းပြီးပါပြီ ✨`, "success");
+    }
+  }
+}
+
+function syncLayoutsForMode(mode) {
+  if (state.activePreset === "dynamic_mix") {
+    applyMotionPreset("dynamic_mix", true);
+    return;
+  }
+
+  if (mode === "do_dont") {
+    const hasAllCompare = state.props.blocks.every((b) => COMPARE_LAYOUTS.has(b.entryLayout));
+    if (!hasAllCompare) {
+      applyMotionPreset("dynamic_mix", true);
+    }
+  }
+}
+
 async function apiFetch(path, options = {}) {
   const base = state.apiUrl.replace(/\/+$/, "");
   const headers = {
@@ -316,10 +416,6 @@ function switchView(viewName) {
   if (viewName === "calendar") loadCalendar();
   if (viewName === "renders") loadRenderJobs();
 }
-/**
- * StyleCraft Studio — PWA Main Logic (Audited Final — Part 2/3)
- * Live 9:16 Preview, Synced Scene/Form Tabs, Upload, Gemini AI & Render Trigger
- */
 
 function setStatusPill(status) {
   state.currentProjectStatus = status || "draft";
@@ -395,6 +491,7 @@ function syncAllForms() {
   $("sfxVolVal").textContent = `${Math.round(p.audio.sfxVolume * 100)}%`;
   $("audioSfxEnabled").checked = p.audio.sfxEnabled !== false;
 
+  syncMotionPresetUI();
   syncLookForm();
 }
 
@@ -409,8 +506,12 @@ function syncLookForm() {
   $("lookCropY").value = b.cropY;
   $("lookCropYVal").textContent = `${b.cropY}%`;
 
-  const isDoDont = state.props.mode === "do_dont";
-  $("doDontCompareBox").classList.toggle("hidden", !isDoDont);
+  const needsCompareBox =
+    state.props.mode === "do_dont" ||
+    b.entryLayout === "split-scanner" ||
+    b.midLayout === "split-scanner" ||
+    b.detailLayout === "split-scanner";
+  $("doDontCompareBox").classList.toggle("hidden", !needsCompareBox);
   $("lookBadImageUrl").value = b.compareBadImageUrl || "";
   $("lookBadLabel").value = b.compareBadLabel || "";
   $("lookGoodLabel").value = b.compareGoodLabel || "";
@@ -456,6 +557,8 @@ function renderPreview() {
   `;
 
   let inner = "";
+  let hintText = "Tap photo in Look 1–3 to set Spotlight";
+
   if (state.currentScene === "hook") {
     inner = `
       <div class="pv-screen">
@@ -480,7 +583,10 @@ function renderPreview() {
     const idx = Number(state.currentScene) || 0;
     const b = p.blocks[idx] || p.blocks[0];
     const sp = b.spotlight;
-    const showSplit = p.mode === "do_dont" && b.compareBadImageUrl;
+    const showSplit =
+      Boolean(b.compareBadImageUrl) &&
+      (p.mode === "do_dont" || COMPARE_LAYOUTS.has(b.entryLayout));
+    hintText = `FX: ${b.entryLayout} → ${b.midLayout}`;
 
     const photoHtml = showSplit
       ? `
@@ -520,20 +626,28 @@ function renderPreview() {
   }
 
   $("previewContent").innerHTML = inner;
+  const hintEl = $("spotlightHint");
+  if (hintEl) hintEl.textContent = hintText;
 
   const tapArea = $("pvPhotoTapArea");
   if (tapArea && ["0", "1", "2"].includes(state.currentScene)) {
-    tapArea.addEventListener("click", (e) => {
-      const rect = tapArea.getBoundingClientRect();
-      const x = Number(clamp((e.clientX - rect.left) / rect.width, 0.1, 0.9, 0.5).toFixed(2));
-      const y = Number(clamp((e.clientY - rect.top) / rect.height, 0.1, 0.9, 0.45).toFixed(2));
-      const idx = Number(state.currentScene);
-      state.props.blocks[idx].spotlight.x = x;
-      state.props.blocks[idx].spotlight.y = y;
-      if (state.activeLookIndex === idx) syncLookForm();
-      renderPreview();
-      toast(`Spotlight set (${x}, ${y})`);
-    });
+    const idx = Number(state.currentScene);
+    const b = state.props.blocks[idx];
+    const isSplit =
+      Boolean(b?.compareBadImageUrl) &&
+      (state.props.mode === "do_dont" || COMPARE_LAYOUTS.has(b?.entryLayout));
+    if (!isSplit) {
+      tapArea.addEventListener("click", (e) => {
+        const rect = tapArea.getBoundingClientRect();
+        const x = Number(clamp((e.clientX - rect.left) / rect.width, 0.1, 0.9, 0.5).toFixed(2));
+        const y = Number(clamp((e.clientY - rect.top) / rect.height, 0.1, 0.9, 0.48).toFixed(2));
+        state.props.blocks[idx].spotlight.x = x;
+        state.props.blocks[idx].spotlight.y = y;
+        if (state.activeLookIndex === idx) syncLookForm();
+        renderPreview();
+        toast(`Spotlight set (${x}, ${y})`);
+      });
+    }
   }
 }
 
@@ -591,8 +705,8 @@ async function handleGenerateAI() {
       target.spotlight = { ...target.spotlight, ...(aiBlk.spotlight || {}) };
     });
 
-    // Clamp spotlight ranges & validate hex/enums immediately after AI fill
     state.props = normalizeProps(state.props);
+    syncLayoutsForMode(mode);
 
     if (sc.tiktokCaption) {
       $("tiktokCaptionBox").value = sc.tiktokCaption;
@@ -699,10 +813,6 @@ async function triggerRender() {
     btn.textContent = "🎬 Render MP4";
   }
 }
-/**
- * StyleCraft Studio — PWA Main Logic (Audited Final — Part 3/3)
- * Projects CRUD, 60-Day Calendar, Render Queue Polling, Video Modal & Bootstrap
- */
 
 function updateRenderBanner(job) {
   const banner = $("activeRenderBanner");
@@ -742,7 +852,11 @@ function resetEditorToNew(opts = {}) {
   state.activeCalendarDay = opts.calendarDay || null;
   state.projectTitle = opts.title || "New Fashion Commercial";
   state.props = window.STYLECRAFT_DEFAULTS.createDefaultProps();
-  if (opts.mode && VALID_MODES.has(opts.mode)) state.props.mode = opts.mode;
+  state.activePreset = "dynamic_mix";
+  if (opts.mode && VALID_MODES.has(opts.mode)) {
+    state.props.mode = opts.mode;
+    syncLayoutsForMode(opts.mode);
+  }
   setStatusPill("draft");
   state.trackedJobId = null;
   updateRenderBanner(null);
@@ -760,6 +874,7 @@ function loadProjectIntoEditor(proj, calendarDay = null) {
   state.activeCalendarDay = calendarDay;
   state.projectTitle = proj.title || "Untitled Project";
   state.props = normalizeProps(proj.props_json);
+  state.activePreset = detectActivePreset(state.props);
   setStatusPill(proj.status || "draft");
   state.trackedJobId = null;
 
@@ -774,7 +889,6 @@ function loadProjectIntoEditor(proj, calendarDay = null) {
   renderPreview();
   switchView("studio");
 }
-
 // ---------------- PROJECTS VIEW ----------------
 async function loadProjects() {
   try {
@@ -1038,10 +1152,16 @@ function bindEvents() {
     copyText($("tiktokCaptionBox").value, "TikTok Caption Copy ကူးပြီးပါပြီ 📋");
   });
 
+  $("motionPresetBar")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-preset]");
+    if (btn) applyMotionPreset(btn.dataset.preset, false);
+  });
+
   $("projectTitleInput").addEventListener("input", (e) => (state.projectTitle = e.target.value));
   $("propModeSelect").addEventListener("change", (e) => {
     state.props.mode = e.target.value;
     $("aiModeSelect").value = e.target.value;
+    syncLayoutsForMode(e.target.value);
     syncLookForm();
     renderPreview();
   });
@@ -1066,10 +1186,15 @@ function bindEvents() {
   bindPropInput("outroSubtextInput", "outroSubtext");
 
   const curBlock = () => state.props.blocks[state.activeLookIndex];
-  const bindLook = (id, fn) => {
+  const bindLook = (id, fn, updatesPreset = false) => {
     const ev = $(id).tagName === "SELECT" ? "change" : "input";
     $(id).addEventListener(ev, (e) => {
       fn(curBlock(), e.target.value);
+      if (updatesPreset) {
+        state.activePreset = detectActivePreset(state.props);
+        syncMotionPresetUI();
+        syncLookForm();
+      }
       renderPreview();
     });
   };
@@ -1104,11 +1229,11 @@ function bindEvents() {
     b.spotlight.zoom = Number(v);
     $("spotZoomVal").textContent = `${Number(v).toFixed(2)}x`;
   });
-  bindLook("fxEntryLayout", (b, v) => (b.entryLayout = v));
-  bindLook("fxMidLayout", (b, v) => (b.midLayout = v));
-  bindLook("fxDetailLayout", (b, v) => (b.detailLayout = v));
-  bindLook("fxTextMotion", (b, v) => (b.textMotion = v));
-  bindLook("fxTransitionIn", (b, v) => (b.transitionIn = v));
+  bindLook("fxEntryLayout", (b, v) => (b.entryLayout = v), true);
+  bindLook("fxMidLayout", (b, v) => (b.midLayout = v), true);
+  bindLook("fxDetailLayout", (b, v) => (b.detailLayout = v), true);
+  bindLook("fxTextMotion", (b, v) => (b.textMotion = v), true);
+  bindLook("fxTransitionIn", (b, v) => (b.transitionIn = v), true);
 
   $("lookPhotoFile").addEventListener("change", (e) => {
     const file = e.target.files?.[0];
@@ -1242,15 +1367,14 @@ function bindEvents() {
       });
       return;
     }
-
-    const stBtn = e.target.closest("[data-cal-status]");
+const stBtn = e.target.closest("[data-cal-status]");
     if (stBtn) {
       const day = Number(stBtn.dataset.calStatus);
       const next = stBtn.dataset.next;
       stBtn.disabled = true;
       try {
         await apiFetch(`/api/calendar/${day}`, {
-                    method: "PATCH",
+          method: "PATCH",
           body: JSON.stringify({
             status: next,
             posted_at: next === "posted" ? new Date().toISOString() : null,
