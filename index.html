@@ -199,10 +199,16 @@
                   </div>
                 </div>
 
-                <!-- 1-Click Motion Graphics Preset Bar -->
+                <!-- Auto Smart-Match + Manual Motion Preset Bar -->
                 <div class="field-group" style="margin-top:14px;margin-bottom:0">
-                  <label>🎬 1-Click Motion Graphics Style (All 3 Looks)</label>
-                  <div id="motionPresetBar" class="filter-bar" style="flex-wrap:wrap;gap:8px;margin-top:6px;margin-bottom:6px">
+                  <div class="card-head" style="margin-bottom:8px">
+                    <label style="margin:0">🎬 Motion Graphics Style</label>
+                    <div id="motionModeToggle" class="filter-bar" style="gap:6px;margin:0">
+                      <button type="button" class="filter-btn active" data-motion-mode="auto">🤖 Auto (Smart)</button>
+                      <button type="button" class="filter-btn" data-motion-mode="manual">🎛 Manual</button>
+                    </div>
+                  </div>
+                  <div id="motionPresetBar" class="filter-bar" style="flex-wrap:wrap;gap:8px;margin-top:4px;margin-bottom:6px">
                     <button type="button" class="filter-btn active" data-preset="dynamic_mix">🎲 Dynamic Mix</button>
                     <button type="button" class="filter-btn" data-preset="card_flip">🔄 3D Card Flip</button>
                     <button type="button" class="filter-btn" data-preset="editorial">📰 Magazine</button>
@@ -212,7 +218,7 @@
                     <button type="button" class="filter-btn" data-preset="scanner">⚡ Split Scanner</button>
                   </div>
                   <p id="motionPresetDesc" class="muted small" style="margin:4px 0 0">
-                    Look 1–3 တစ်ခုချင်းစီ Motion Style မတူအောင် ရောစပ်ပြသမည် (DO/DON'T တွင် Flip + Polaroid + Blueprint)
+                    🤖 Auto Mode: ခေါင်းစဉ်နဲ့ Video Mode အလိုက် အလိုက်ဖက်ဆုံး Motion Graphics ကို အလိုအလျောက် ရွေးပေးပါမယ်
                   </p>
                 </div>
               </div>
@@ -324,7 +330,10 @@
                   <textarea id="lookTip" rows="2"></textarea>
                 </div>
                 <div class="field-group">
-                  <label>Outfit Color Dots (3 Swatches)</label>
+                  <div class="card-head" style="margin-bottom:6px">
+                    <label style="margin:0">Outfit Color DNA (3 Swatches)</label>
+                    <button id="btnAutoColorDna" type="button" class="btn btn-sm btn-ghost">🎨 Auto-Pick from Photo</button>
+                  </div>
                   <div class="color-dots-row">
                     <input id="lookColor0" type="color" value="#111111" aria-label="Color dot 1" />
                     <input id="lookColor1" type="color" value="#F5F5F4" aria-label="Color dot 2" />
