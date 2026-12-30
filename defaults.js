@@ -1,9 +1,224 @@
 /**
  * StyleCraft Studio — Audited Default Props (100% matched to src/schema.ts)
- * & 60-Day Myanmar Men's Fashion Starter Content Calendar
+ * 1-Click Motion Graphics Presets & 60-Day Myanmar Men's Fashion Calendar
  */
 
 window.STYLECRAFT_DEFAULTS = {
+  MOTION_PRESETS: {
+    dynamic_mix: {
+      label: "🎲 Dynamic Mix",
+      desc: "Look 1–3 တစ်ခုချင်းစီ Motion Style မတူအောင် ရောစပ်ပြသမည် (DO/DON'T တွင် Flip + Polaroid + Blueprint)",
+      blocks: [
+        {
+          entryLayout: "magazine-editorial",
+          midLayout: "bento-grid",
+          detailLayout: "zoom-spotlight",
+          textMotion: "mask-slide-up",
+          transitionIn: "zoom-motion-blur",
+        },
+        {
+          entryLayout: "3d-card-flip",
+          midLayout: "blueprint-hud",
+          detailLayout: "zoom-spotlight",
+          textMotion: "highlight-box",
+          transitionIn: "whip-pan-blur",
+        },
+        {
+          entryLayout: "film-polaroid",
+          midLayout: "bento-grid",
+          detailLayout: "zoom-spotlight",
+          textMotion: "blur-3d-flip",
+          transitionIn: "light-leak-flash",
+        },
+      ],
+      doDontBlocks: [
+        {
+          entryLayout: "3d-card-flip",
+          midLayout: "bento-grid",
+          detailLayout: "zoom-spotlight",
+          textMotion: "mask-slide-up",
+          transitionIn: "zoom-motion-blur",
+        },
+        {
+          entryLayout: "film-polaroid",
+          midLayout: "3d-tilt-float",
+          detailLayout: "zoom-spotlight",
+          textMotion: "highlight-box",
+          transitionIn: "whip-pan-blur",
+        },
+        {
+          entryLayout: "blueprint-hud",
+          midLayout: "bento-grid",
+          detailLayout: "zoom-spotlight",
+          textMotion: "blur-3d-flip",
+          transitionIn: "light-leak-flash",
+        },
+      ],
+    },
+    card_flip: {
+      label: "🔄 3D Card Flip",
+      desc: "DON'T ကတ်ကနေ 3D ၁၈၀° လှန်ပြီး DO ပုံအဖြစ် ပြောင်းပြမည့် စတိုင်",
+      blocks: [
+        {
+          entryLayout: "3d-card-flip",
+          midLayout: "bento-grid",
+          detailLayout: "zoom-spotlight",
+          textMotion: "mask-slide-up",
+          transitionIn: "zoom-motion-blur",
+        },
+        {
+          entryLayout: "3d-card-flip",
+          midLayout: "3d-tilt-float",
+          detailLayout: "zoom-spotlight",
+          textMotion: "highlight-box",
+          transitionIn: "whip-pan-blur",
+        },
+        {
+          entryLayout: "3d-card-flip",
+          midLayout: "bento-grid",
+          detailLayout: "zoom-spotlight",
+          textMotion: "blur-3d-flip",
+          transitionIn: "light-leak-flash",
+        },
+      ],
+    },
+    editorial: {
+      label: "📰 Magazine",
+      desc: "GQ/Vogue မဂ္ဂဇင်းကာဗာစတိုင် + Sliding Typography & Editorial Wipe",
+      blocks: [
+        {
+          entryLayout: "magazine-editorial",
+          midLayout: "3d-tilt-float",
+          detailLayout: "bento-grid",
+          textMotion: "mask-slide-up",
+          transitionIn: "clean-editorial-wipe",
+        },
+        {
+          entryLayout: "magazine-editorial",
+          midLayout: "bento-grid",
+          detailLayout: "zoom-spotlight",
+          textMotion: "highlight-box",
+          transitionIn: "clean-editorial-wipe",
+        },
+        {
+          entryLayout: "magazine-editorial",
+          midLayout: "fullscreen-kenburns",
+          detailLayout: "zoom-spotlight",
+          textMotion: "blur-3d-flip",
+          transitionIn: "light-leak-flash",
+        },
+      ],
+    },
+    bento: {
+      label: "🧩 Bento Grid",
+      desc: "Full-body ပုံအကြီး + အင်္ကျီ/ခါး Zoom ကတ် + Color DNA ခွဲပြမည့် စတိုင်",
+      blocks: [
+        {
+          entryLayout: "bento-grid",
+          midLayout: "magazine-editorial",
+          detailLayout: "zoom-spotlight",
+          textMotion: "kinetic-word-pop",
+          transitionIn: "zoom-motion-blur",
+        },
+        {
+          entryLayout: "bento-grid",
+          midLayout: "3d-tilt-float",
+          detailLayout: "zoom-spotlight",
+          textMotion: "highlight-box",
+          transitionIn: "whip-pan-blur",
+        },
+        {
+          entryLayout: "bento-grid",
+          midLayout: "rounded-card-blur",
+          detailLayout: "zoom-spotlight",
+          textMotion: "mask-slide-up",
+          transitionIn: "clean-editorial-wipe",
+        },
+      ],
+    },
+    polaroid: {
+      label: "🎞 35mm Polaroid",
+      desc: "35mm ဖလင်ဘောင် + Polaroid ပုံကတ် ကျလာပြီး Flash နဲ့ ပြောင်းပြမည့် စတိုင်",
+      blocks: [
+        {
+          entryLayout: "film-polaroid",
+          midLayout: "rounded-card-blur",
+          detailLayout: "zoom-spotlight",
+          textMotion: "mask-slide-up",
+          transitionIn: "light-leak-flash",
+        },
+        {
+          entryLayout: "film-polaroid",
+          midLayout: "bento-grid",
+          detailLayout: "zoom-spotlight",
+          textMotion: "highlight-box",
+          transitionIn: "whip-pan-blur",
+        },
+        {
+          entryLayout: "film-polaroid",
+          midLayout: "3d-tilt-float",
+          detailLayout: "zoom-spotlight",
+          textMotion: "blur-3d-flip",
+          transitionIn: "light-leak-flash",
+        },
+      ],
+    },
+    blueprint: {
+      label: "📐 Blueprint HUD",
+      desc: "1/3 : 2/3 Proportion တိုင်းတာချက် Ruler + Viewfinder + Target Line Tech စတိုင်",
+      blocks: [
+        {
+          entryLayout: "blueprint-hud",
+          midLayout: "bento-grid",
+          detailLayout: "zoom-spotlight",
+          textMotion: "mask-slide-up",
+          transitionIn: "micro-camera-shake",
+        },
+        {
+          entryLayout: "blueprint-hud",
+          midLayout: "3d-tilt-float",
+          detailLayout: "zoom-spotlight",
+          textMotion: "highlight-box",
+          transitionIn: "zoom-motion-blur",
+        },
+        {
+          entryLayout: "blueprint-hud",
+          midLayout: "bento-grid",
+          detailLayout: "zoom-spotlight",
+          textMotion: "kinetic-word-pop",
+          transitionIn: "whip-pan-blur",
+        },
+      ],
+    },
+    scanner: {
+      label: "⚡ Split Scanner",
+      desc: "Classic ဘယ်မှညာ Scanner မျဉ်းဆွဲပြောင်း + 1/3 Waistline Guide စတိုင်",
+      blocks: [
+        {
+          entryLayout: "split-scanner",
+          midLayout: "3d-tilt-float",
+          detailLayout: "zoom-spotlight",
+          textMotion: "mask-slide-up",
+          transitionIn: "zoom-motion-blur",
+        },
+        {
+          entryLayout: "split-scanner",
+          midLayout: "3d-tilt-float",
+          detailLayout: "zoom-spotlight",
+          textMotion: "highlight-box",
+          transitionIn: "whip-pan-blur",
+        },
+        {
+          entryLayout: "split-scanner",
+          midLayout: "fullscreen-kenburns",
+          detailLayout: "zoom-spotlight",
+          textMotion: "blur-3d-flip",
+          transitionIn: "light-leak-flash",
+        },
+      ],
+    },
+  },
+
   createDefaultProps() {
     return {
       fps: 30,
@@ -26,8 +241,8 @@ window.STYLECRAFT_DEFAULTS = {
           compareGoodLabel: "DO: 1/3 Tuck-In Fit",
           cropY: 20,
           colorDots: ["#141414", "#F8F8F8", "#C8A97E"],
-          entryLayout: "rounded-card-blur",
-          midLayout: "3d-tilt-float",
+          entryLayout: "magazine-editorial",
+          midLayout: "bento-grid",
           detailLayout: "zoom-spotlight",
           textMotion: "mask-slide-up",
           transitionIn: "zoom-motion-blur",
@@ -51,14 +266,14 @@ window.STYLECRAFT_DEFAULTS = {
           compareGoodLabel: "DO: Cropped Fit Cut",
           cropY: 18,
           colorDots: ["#0F0F0F", "#3A3A3A", "#FF6B1A"],
-          entryLayout: "fullscreen-kenburns",
-          midLayout: "3d-tilt-float",
+          entryLayout: "3d-card-flip",
+          midLayout: "blueprint-hud",
           detailLayout: "zoom-spotlight",
           textMotion: "highlight-box",
           transitionIn: "whip-pan-blur",
           spotlight: {
-            x: 0.52,
-            y: 0.38,
+            x: 0.5,
+            y: 0.48,
             zoom: 1.85,
             calloutLabel: "ခါးရိုးတည့်တည့် Cropped Cut",
           },
@@ -76,14 +291,14 @@ window.STYLECRAFT_DEFAULTS = {
           compareGoodLabel: "DO: Clean Ankle Break",
           cropY: 15,
           colorDots: ["#0A0A0A", "#262626", "#FFFFFF"],
-          entryLayout: "rounded-card-blur",
-          midLayout: "fullscreen-kenburns",
+          entryLayout: "film-polaroid",
+          midLayout: "bento-grid",
           detailLayout: "zoom-spotlight",
           textMotion: "blur-3d-flip",
           transitionIn: "light-leak-flash",
           spotlight: {
-            x: 0.48,
-            y: 0.62,
+            x: 0.5,
+            y: 0.52,
             zoom: 1.7,
             calloutLabel: "Clean Ankle Break Fit",
           },
@@ -99,9 +314,9 @@ window.STYLECRAFT_DEFAULTS = {
         showSafeZoneGuides: false,
       },
       audio: {
-        bgmVolume: 0.32,
+        bgmVolume: 0.65,
         sfxEnabled: true,
-        sfxVolume: 0.85,
+        sfxVolume: 0.65,
       },
     };
   },
@@ -175,3 +390,4 @@ window.STYLECRAFT_DEFAULTS = {
     status: "planned",
   })),
 };
+
