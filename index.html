@@ -198,6 +198,23 @@
                     </select>
                   </div>
                 </div>
+
+                <!-- 1-Click Motion Graphics Preset Bar -->
+                <div class="field-group" style="margin-top:14px;margin-bottom:0">
+                  <label>🎬 1-Click Motion Graphics Style (All 3 Looks)</label>
+                  <div id="motionPresetBar" class="filter-bar" style="flex-wrap:wrap;gap:8px;margin-top:6px;margin-bottom:6px">
+                    <button type="button" class="filter-btn active" data-preset="dynamic_mix">🎲 Dynamic Mix</button>
+                    <button type="button" class="filter-btn" data-preset="card_flip">🔄 3D Card Flip</button>
+                    <button type="button" class="filter-btn" data-preset="editorial">📰 Magazine</button>
+                    <button type="button" class="filter-btn" data-preset="bento">🧩 Bento Grid</button>
+                    <button type="button" class="filter-btn" data-preset="polaroid">🎞 35mm Polaroid</button>
+                    <button type="button" class="filter-btn" data-preset="blueprint">📐 Blueprint HUD</button>
+                    <button type="button" class="filter-btn" data-preset="scanner">⚡ Split Scanner</button>
+                  </div>
+                  <p id="motionPresetDesc" class="muted small" style="margin:4px 0 0">
+                    Look 1–3 တစ်ခုချင်းစီ Motion Style မတူအောင် ရောစပ်ပြသမည် (DO/DON'T တွင် Flip + Polaroid + Blueprint)
+                  </p>
+                </div>
               </div>
 
               <div class="card">
@@ -257,7 +274,7 @@
                 <!-- Do vs Don't extra compare image -->
                 <div id="doDontCompareBox" class="compare-box hidden">
                   <div class="card-head">
-                    <strong>❌ DON'T Comparison Photo (Split-Scanner)</strong>
+                    <strong>❌ DON'T Comparison Photo (Scanner / 3D Flip / Polaroid / Blueprint)</strong>
                     <label class="btn btn-sm btn-secondary upload-label">
                       📷 Upload Bad Fit
                       <input id="lookBadPhotoFile" type="file" accept="image/*" hidden />
@@ -328,8 +345,8 @@
                     <input id="spotX" type="range" min="0.1" max="0.9" step="0.02" value="0.5" />
                   </div>
                   <div class="field-group">
-                    <label for="spotY">Y: <strong id="spotYVal">0.45</strong></label>
-                    <input id="spotY" type="range" min="0.1" max="0.9" step="0.02" value="0.45" />
+                    <label for="spotY">Y: <strong id="spotYVal">0.48</strong></label>
+                    <input id="spotY" type="range" min="0.1" max="0.9" step="0.02" value="0.48" />
                   </div>
                   <div class="field-group">
                     <label for="spotZoom">Zoom: <strong id="spotZoomVal">1.75x</strong></label>
@@ -339,34 +356,49 @@
               </div>
 
               <details class="card fx-details">
-                <summary>⚡ Modular Animation FX Overrides</summary>
+                <summary>⚡ Modular Animation FX Overrides (10 Styles)</summary>
                 <div class="fx-body">
                   <div class="row-3">
                     <div class="field-group">
-                      <label for="fxEntryLayout">Entry Layout</label>
+                      <label for="fxEntryLayout">Beat 1 — Entry Layout</label>
                       <select id="fxEntryLayout">
+                        <option value="3d-card-flip">🔄 3D Card Flip (DO/DON'T)</option>
+                        <option value="magazine-editorial">📰 Magazine Editorial</option>
+                        <option value="bento-grid">🧩 Bento Grid Breakdown</option>
+                        <option value="film-polaroid">🎞 35mm Film &amp; Polaroid (DO/DON'T)</option>
+                        <option value="blueprint-hud">📐 Blueprint HUD (DO/DON'T)</option>
+                        <option value="split-scanner">⚡ Split Scanner (DO/DON'T)</option>
                         <option value="rounded-card-blur">Rounded Card Blur</option>
                         <option value="fullscreen-kenburns">Fullscreen KenBurns</option>
                         <option value="3d-tilt-float">3D Tilt Float</option>
                         <option value="zoom-spotlight">Zoom Spotlight</option>
-                        <option value="split-scanner">Split Scanner</option>
                       </select>
                     </div>
                     <div class="field-group">
-                      <label for="fxMidLayout">Mid Layout</label>
+                      <label for="fxMidLayout">Beat 2 — Mid Layout</label>
                       <select id="fxMidLayout">
+                        <option value="bento-grid">🧩 Bento Grid Breakdown</option>
+                        <option value="magazine-editorial">📰 Magazine Editorial</option>
+                        <option value="3d-card-flip">🔄 3D Card Flip</option>
+                        <option value="film-polaroid">🎞 35mm Film &amp; Polaroid</option>
+                        <option value="blueprint-hud">📐 Blueprint HUD</option>
                         <option value="3d-tilt-float">3D Tilt Float</option>
                         <option value="rounded-card-blur">Rounded Card Blur</option>
                         <option value="fullscreen-kenburns">Fullscreen KenBurns</option>
                         <option value="zoom-spotlight">Zoom Spotlight</option>
-                        <option value="split-scanner">Split Scanner</option>
+                        <option value="split-scanner">⚡ Split Scanner</option>
                       </select>
                     </div>
                     <div class="field-group">
-                      <label for="fxDetailLayout">Detail Layout</label>
+                      <label for="fxDetailLayout">Beat 3 — Detail Layout</label>
                       <select id="fxDetailLayout">
-                        <option value="zoom-spotlight">Zoom Spotlight</option>
-                        <option value="split-scanner">Split Scanner</option>
+                        <option value="zoom-spotlight">🎯 Zoom Spotlight</option>
+                        <option value="bento-grid">🧩 Bento Grid Breakdown</option>
+                        <option value="blueprint-hud">📐 Blueprint HUD</option>
+                        <option value="magazine-editorial">📰 Magazine Editorial</option>
+                        <option value="film-polaroid">🎞 35mm Film &amp; Polaroid</option>
+                        <option value="3d-card-flip">🔄 3D Card Flip</option>
+                        <option value="split-scanner">⚡ Split Scanner</option>
                         <option value="3d-tilt-float">3D Tilt Float</option>
                         <option value="fullscreen-kenburns">Fullscreen KenBurns</option>
                         <option value="rounded-card-blur">Rounded Card Blur</option>
@@ -390,7 +422,7 @@
                         <option value="zoom-motion-blur">Zoom Motion Blur</option>
                         <option value="whip-pan-blur">Whip Pan Blur</option>
                         <option value="light-leak-flash">Light Leak Flash</option>
-                                                <option value="micro-camera-shake">Micro Camera Shake</option>
+                        <option value="micro-camera-shake">Micro Camera Shake</option>
                         <option value="clean-editorial-wipe">Clean Editorial Wipe</option>
                       </select>
                     </div>
@@ -445,12 +477,12 @@
                 </div>
                 <div class="row-2">
                   <div class="field-group">
-                    <label for="audioBgmVolume">BGM Volume: <strong id="bgmVolVal">32%</strong></label>
-                    <input id="audioBgmVolume" type="range" min="0" max="1" step="0.02" value="0.32" />
+                    <label for="audioBgmVolume">BGM Volume: <strong id="bgmVolVal">65%</strong></label>
+                    <input id="audioBgmVolume" type="range" min="0" max="1" step="0.02" value="0.65" />
                   </div>
                   <div class="field-group">
-                    <label for="audioSfxVolume">SFX Volume: <strong id="sfxVolVal">85%</strong></label>
-                    <input id="audioSfxVolume" type="range" min="0" max="1" step="0.05" value="0.85" />
+                    <label for="audioSfxVolume">SFX Volume: <strong id="sfxVolVal">65%</strong></label>
+                    <input id="audioSfxVolume" type="range" min="0" max="1" step="0.05" value="0.65" />
                   </div>
                 </div>
                 <label class="checkbox-row">
