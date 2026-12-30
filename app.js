@@ -1,5 +1,6 @@
 /**
- * StyleCraft Studio — PWA Main Logic (Audited: 10 Motion Graphics Styles + 1-Click Presets)
+ * StyleCraft Studio — PWA Main Logic (Audited)
+ * Auto/Manual Smart Motion Graphics + Edge-Aware Auto Outfit Color DNA Extractor
  */
 
 const STORAGE_KEYS = {
@@ -56,7 +57,9 @@ const state = {
   currentView: "studio",
   currentScene: "hook",
   activeLookIndex: 0,
+  motionMode: "auto", // "auto" | "manual"
   activePreset: "dynamic_mix",
+  autoMotionReason: "",
   safeZoneVisible: false,
   currentProjectId: null,
   currentProjectStatus: "draft",
@@ -70,6 +73,7 @@ const state = {
   renderJobs: [],
   trackedJobId: null,
   pollTimer: null,
+  autoMotionTimer: null,
   modalMp4Url: "",
 };
 
@@ -87,6 +91,14 @@ function escapeHtml(str) {
 function safeHex(val, fallback = "#111111") {
   const s = String(val || "").trim();
   return /^#[0-9a-fA-F]{6}$/.test(s) ? s : fallback;
+}
+
+function rgbToHex(r, g, b) {
+  const toHex = (v) =>
+    Math.max(0, Math.min(255, Math.round(v)))
+      .toString(16)
+      .padStart(2, "0");
+  return `#${toHex(r)}${toHex(g)}${toHex(b)}`.toUpperCase();
 }
 
 function clamp(n, min, max, fallback) {
@@ -135,6 +147,222 @@ function formatTime(iso) {
     });
   } catch {
     return "";
+  }
+}
+
+// ---------------- EDGE-AWARE AUTO OUTFIT COLOR DNA EXTRACTOR ----------------
+function isSkinTone(r, g, b) {
+  return (
+    r > 95 &&
+    g > 45 &&
+    b > 25 &&
+    r > g &&
+    g > b &&
+    r - b > 22 &&
+    Math.abs(r - g) > 12 &&
+    r < 240
+  );
+}
+
+function colorDist(c1, c2) {
+  return Math.hypot(c1[0] - c2[0], c1[1] - c2[1], c1[2] - c2[2]);
+}
+
+function sampleEdgeBackground(imgData, w, h) {
+  const buckets = new Map();
+  const sampleStrip = (x0, x1) => {
+    const sx = Math.floor(x0 * w);
+    const ex = Math.floor(x1 * w);
+    const sy = Math.floor(0.15 * h);
+    const ey = Math.floor(0.75 * h);
+    for (let y = sy; y < ey; y++) {
+      for (let x = sx; x < ex; x++) {
+        const idx = (y * w + x) * 4;
+        if (imgData[idx + 3] < 180) continue;
+        const r = imgData[idx];
+        const g = imgData[idx + 1];
+        const b = imgData[idx + 2];
+        const key = `${Math.floor(r / 24)},${Math.floor(g / 24)},${Math.floor(b / 24)}`;
+        const entry = buckets.get(key) || { r: 0, g: 0, b: 0, n: 0 };
+        entry.r += r;
+        entry.g += g;
+        entry.b += b;
+        entry.n += 1;
+        buckets.set(key, entry);
+      }
+    }
+  };
+  sampleStrip(0.02, 0.11);
+  sampleStrip(0.89, 0.98);
+
+  let best = null;
+  for (const v of buckets.values()) {
+    if (!best || v.n > best.n) best = v;
+  }
+  return best ? [best.r / best.n, best.g / best.n, best.b / best.n] : null;
+}
+
+function sampleDominantColorInRect(imgData, w, h, x0, y0, x1, y1, bgRgb) {
+  const buckets = new Map();
+  const fallbackBuckets = new Map();
+
+  const sx = Math.max(0, Math.floor(x0 * w));
+  const ex = Math.min(w, Math.floor(x1 * w));
+  const sy = Math.max(0, Math.floor(y0 * h));
+  const ey = Math.min(h, Math.floor(y1 * h));
+
+  const addPixel = (map, r, g, b) => {
+    const key = `${Math.floor(r / 20)},${Math.floor(g / 20)},${Math.floor(b / 20)}`;
+    const entry = map.get(key) || { r: 0, g: 0, b: 0, n: 0 };
+    entry.r += r;
+    entry.g += g;
+    entry.b += b;
+    entry.n += 1;
+    map.set(key, entry);
+  };
+
+  let filteredCount = 0;
+  let totalCount = 0;
+
+  for (let y = sy; y < ey; y++) {
+    for (let x = sx; x < ex; x++) {
+      const idx = (y * w + x) * 4;
+      if (imgData[idx + 3] < 180) continue;
+      const r = imgData[idx];
+      const g = imgData[idx + 1];
+      const b = imgData[idx + 2];
+
+      totalCount += 1;
+      if (isSkinTone(r, g, b)) continue;
+      addPixel(fallbackBuckets, r, g, b);
+
+      // Ignore actual edge background wall color without discarding white shirts on non-white walls
+      if (bgRgb && colorDist([r, g, b], bgRgb) < 30) continue;
+      filteredCount += 1;
+      addPixel(buckets, r, g, b);
+    }
+  }
+
+  const pickBest = (map) => {
+    let best = null;
+    for (const v of map.values()) {
+      if (!best || v.n > best.n) best = v;
+    }
+    return best ? [best.r / best.n, best.g / best.n, best.b / best.n] : null;
+  };
+
+  // Only trust bg-filtered buckets if enough foreground garment pixels remain
+  const chosenMap = filteredCount >= totalCount * 0.18 ? buckets : fallbackBuckets;
+  return pickBest(chosenMap) || pickBest(fallbackBuckets) || [24, 24, 28];
+}
+
+function extractOutfitColors(source, cropY = 20) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    let objectUrl = "";
+
+    const cleanup = () => {
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+
+    img.onload = () => {
+      try {
+        const cw = 90;
+        const ch = 160;
+        const canvas = document.createElement("canvas");
+        canvas.width = cw;
+        canvas.height = ch;
+        const ctx = canvas.getContext("2d", { willReadFrequently: true });
+        if (!ctx) throw new Error("Canvas unavailable");
+
+        const imgAspect = img.naturalWidth / Math.max(1, img.naturalHeight);
+        const boxAspect = cw / ch;
+        let dw = cw;
+        let dh = ch;
+        let dx = 0;
+        let dy = 0;
+        if (imgAspect > boxAspect) {
+          dh = ch;
+          dw = ch * imgAspect;
+          dx = (cw - dw) * 0.5;
+        } else {
+          dw = cw;
+          dh = cw / imgAspect;
+          dy = (ch - dh) * (clamp(cropY, 0, 100, 20) / 100);
+        }
+
+        ctx.drawImage(img, dx, dy, dw, dh);
+        const data = ctx.getImageData(0, 0, cw, ch).data;
+        const bgRgb = sampleEdgeBackground(data, cw, ch);
+
+        // Tightly centered garment zones: Top (shirt/jacket), Mid (layer/waist), Bottom (pants), Shoes
+        const topRgb = sampleDominantColorInRect(data, cw, ch, 0.37, 0.25, 0.63, 0.45, bgRgb);
+        const midCandidate = sampleDominantColorInRect(data, cw, ch, 0.38, 0.44, 0.62, 0.58, bgRgb);
+        const bottomRgb = sampleDominantColorInRect(data, cw, ch, 0.37, 0.58, 0.63, 0.82, bgRgb);
+        const shoeCandidate = sampleDominantColorInRect(data, cw, ch, 0.32, 0.82, 0.68, 0.95, bgRgb);
+
+        const midSpread = Math.min(colorDist(midCandidate, topRgb), colorDist(midCandidate, bottomRgb));
+        const shoeSpread = Math.min(colorDist(shoeCandidate, topRgb), colorDist(shoeCandidate, bottomRgb));
+
+        let accentRgb = midSpread >= shoeSpread ? midCandidate : shoeCandidate;
+        if (Math.max(midSpread, shoeSpread) < 24) {
+          // Genuine monochrome / All-Black: subtle tonal charcoal step instead of fake bright color
+          const avgLum = 0.299 * topRgb[0] + 0.587 * topRgb[1] + 0.114 * topRgb[2];
+          const delta = avgLum < 128 ? 24 : -24;
+          accentRgb = [
+            clamp(topRgb[0] + delta, 0, 255, 40),
+            clamp(topRgb[1] + delta, 0, 255, 40),
+            clamp(topRgb[2] + delta, 0, 255, 44),
+          ];
+        }
+
+        cleanup();
+        resolve([
+          rgbToHex(topRgb[0], topRgb[1], topRgb[2]),
+          rgbToHex(accentRgb[0], accentRgb[1], accentRgb[2]),
+          rgbToHex(bottomRgb[0], bottomRgb[1], bottomRgb[2]),
+        ]);
+      } catch (err) {
+        cleanup();
+        reject(err);
+      }
+    };
+
+    img.onerror = () => {
+      cleanup();
+      reject(new Error("Image load failed"));
+    };
+
+    if (source instanceof File) {
+      objectUrl = URL.createObjectURL(source);
+      img.src = objectUrl;
+    } else if (typeof source === "string" && source.trim()) {
+      const cleanUrl = source.trim();
+      img.crossOrigin = "anonymous";
+      // Bust non-CORS browser cache from preview thumbnails on Supabase/CDN URLs
+      const sep = cleanUrl.includes("?") ? "&" : "?";
+      img.src = `${cleanUrl}${sep}_cors=1`;
+    } else {
+      reject(new Error("No image source"));
+    }
+  });
+}
+
+async function applyAutoColorDnaForLook(lookIndex, source, showToast = false) {
+  const blk = state.props.blocks[lookIndex];
+  if (!blk) return false;
+  try {
+    const colors = await extractOutfitColors(source || blk.imageUrl, blk.cropY);
+    blk.colorDots = colors;
+    if (state.activeLookIndex === lookIndex) syncLookForm();
+    renderPreview();
+    if (showToast) toast(`Look 0${lookIndex + 1} Color DNA အမှန် ဖမ်းပြီးပါပြီ 🎨`, "success");
+    return true;
+  } catch {
+    if (showToast) {
+      toast("ဒီ Image Link က CORS ပိတ်ထားလို့ Color Picker နဲ့ ကိုယ်တိုင်ရွေးပေးပါ။", "error");
+    }
+    return false;
   }
 }
 
@@ -245,22 +473,37 @@ function detectActivePreset(props) {
 }
 
 function syncMotionPresetUI() {
+  const toggle = $("motionModeToggle");
+  if (toggle) {
+    toggle.querySelectorAll("[data-motion-mode]").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.motionMode === state.motionMode);
+    });
+  }
+
   const bar = $("motionPresetBar");
-  if (!bar) return;
-  bar.querySelectorAll("[data-preset]").forEach((btn) => {
-    btn.classList.toggle("active", btn.dataset.preset === state.activePreset);
-  });
+  if (bar) {
+    bar.querySelectorAll("[data-preset]").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.preset === state.activePreset);
+    });
+  }
+
   const presets = window.STYLECRAFT_DEFAULTS.MOTION_PRESETS || {};
   const descEl = $("motionPresetDesc");
   if (descEl) {
-    descEl.textContent =
-      state.activePreset && presets[state.activePreset]
-        ? presets[state.activePreset].desc
-        : "Custom per-look Motion Graphics overrides active";
+    if (state.motionMode === "auto") {
+      const presetLabel = presets[state.activePreset]?.label || "Auto";
+      descEl.textContent = `🤖 Auto (${presetLabel}): ${
+        state.autoMotionReason || "ခေါင်းစဉ်နဲ့ Mode အလိုက် အလိုက်ဖက်ဆုံး Motion ကို ရွေးပေးထားပါတယ်"
+      }`;
+    } else if (state.activePreset && presets[state.activePreset]) {
+      descEl.textContent = `🎛 Manual: ${presets[state.activePreset].desc}`;
+    } else {
+      descEl.textContent = "🎛 Manual: Custom per-look Motion Graphics overrides active";
+    }
   }
 }
 
-function applyMotionPreset(presetKey, silent = false) {
+function applyMotionPreset(presetKey, silent = false, fromAuto = false) {
   const presets = window.STYLECRAFT_DEFAULTS.MOTION_PRESETS || {};
   const preset = presets[presetKey];
   if (!preset) return;
@@ -279,6 +522,10 @@ function applyMotionPreset(presetKey, silent = false) {
   });
 
   state.activePreset = presetKey;
+  if (!fromAuto) {
+    state.motionMode = "manual";
+    state.autoMotionReason = "";
+  }
   syncMotionPresetUI();
   syncLookForm();
   renderPreview();
@@ -287,7 +534,7 @@ function applyMotionPreset(presetKey, silent = false) {
     const usesCompare = blockConfigs.some((c) => COMPARE_LAYOUTS.has(c.entryLayout));
     if (isDoDont && !usesCompare) {
       toast(
-        `${preset.label} ပြောင်းပြီးပါပြီ (မှတ်ချက်: ဒီစတိုင်က DO ပုံကိုပဲ အဓိကပြပါမယ်)`,
+        `${preset.label} ပြောင်းပြီးပါပြီ (သတိပြုရန်: ဒီစတိုင်က DON'T ပုံကို မပြဘဲ DO ပုံကိုပဲ ပြပါမယ်)`,
         "info"
       );
     } else {
@@ -296,18 +543,28 @@ function applyMotionPreset(presetKey, silent = false) {
   }
 }
 
-function syncLayoutsForMode(mode) {
-  if (state.activePreset === "dynamic_mix") {
-    applyMotionPreset("dynamic_mix", true);
-    return;
+function applyAutoMotion(silent = false) {
+  const topicText = `${$("aiTopicInput")?.value || ""} ${state.projectTitle || ""}`;
+  const pick = window.STYLECRAFT_DEFAULTS.pickAutoMotionPreset(
+    topicText,
+    state.props.mode,
+    state.props
+  );
+  state.motionMode = "auto";
+  state.autoMotionReason = pick.reason;
+  applyMotionPreset(pick.presetKey, true, true);
+  if (!silent) {
+    const label = window.STYLECRAFT_DEFAULTS.MOTION_PRESETS[pick.presetKey]?.label || pick.presetKey;
+    toast(`🤖 Auto Matched → ${label}`, "success");
   }
+}
 
-  if (mode === "do_dont") {
-    const hasAllCompare = state.props.blocks.every((b) => COMPARE_LAYOUTS.has(b.entryLayout));
-    if (!hasAllCompare) {
-      applyMotionPreset("dynamic_mix", true);
-    }
-  }
+function scheduleAutoMotionRefresh() {
+  if (state.motionMode !== "auto") return;
+  clearTimeout(state.autoMotionTimer);
+  state.autoMotionTimer = setTimeout(() => {
+    if (state.motionMode === "auto") applyAutoMotion(true);
+  }, 350);
 }
 
 async function apiFetch(path, options = {}) {
@@ -394,7 +651,7 @@ async function unlockStudio(apiUrl, pin, silent = false) {
     await Promise.allSettled([loadProjects(), loadCalendar(), loadRenderJobs()]);
     return true;
   } catch (err) {
-    state.pin = "";
+        state.pin = "";
     localStorage.removeItem(STORAGE_KEYS.pin);
     if (!silent) showPinError(err.message || "PIN မမှန်ပါ (သို့) API ချိတ်မရပါ။");
     return false;
@@ -706,7 +963,10 @@ async function handleGenerateAI() {
     });
 
     state.props = normalizeProps(state.props);
-    syncLayoutsForMode(mode);
+
+    if (state.motionMode === "auto") {
+      applyAutoMotion(true);
+    }
 
     if (sc.tiktokCaption) {
       $("tiktokCaptionBox").value = sc.tiktokCaption;
@@ -715,7 +975,15 @@ async function handleGenerateAI() {
 
     syncAllForms();
     renderPreview();
-    toast("AI Script ထုတ်ပြီးပါပြီ ✨", "success");
+
+    [0, 1, 2].forEach((i) => {
+      const url = state.props.blocks[i]?.imageUrl || "";
+      if (url && !url.includes("images.unsplash.com")) {
+        applyAutoColorDnaForLook(i, url, false);
+      }
+    });
+
+    toast("AI Script + Auto Motion ထုတ်ပြီးပါပြီ ✨", "success");
   } catch (err) {
     toast(`AI Error: ${err.message}`, "error");
   } finally {
@@ -852,15 +1120,15 @@ function resetEditorToNew(opts = {}) {
   state.activeCalendarDay = opts.calendarDay || null;
   state.projectTitle = opts.title || "New Fashion Commercial";
   state.props = window.STYLECRAFT_DEFAULTS.createDefaultProps();
-  state.activePreset = "dynamic_mix";
   if (opts.mode && VALID_MODES.has(opts.mode)) {
     state.props.mode = opts.mode;
-    syncLayoutsForMode(opts.mode);
   }
+  $("aiTopicInput").value = opts.topic || "";
+  state.motionMode = "auto";
+  applyAutoMotion(true);
   setStatusPill("draft");
   state.trackedJobId = null;
   updateRenderBanner(null);
-  $("aiTopicInput").value = opts.topic || "";
   $("tiktokCaptionWrap").classList.add("hidden");
   syncAllForms();
   selectSubTab("ai");
@@ -875,6 +1143,8 @@ function loadProjectIntoEditor(proj, calendarDay = null) {
   state.projectTitle = proj.title || "Untitled Project";
   state.props = normalizeProps(proj.props_json);
   state.activePreset = detectActivePreset(state.props);
+  state.motionMode = "manual";
+  state.autoMotionReason = "";
   setStatusPill(proj.status || "draft");
   state.trackedJobId = null;
 
@@ -889,6 +1159,7 @@ function loadProjectIntoEditor(proj, calendarDay = null) {
   renderPreview();
   switchView("studio");
 }
+
 // ---------------- PROJECTS VIEW ----------------
 async function loadProjects() {
   try {
@@ -1152,16 +1423,53 @@ function bindEvents() {
     copyText($("tiktokCaptionBox").value, "TikTok Caption Copy ကူးပြီးပါပြီ 📋");
   });
 
-  $("motionPresetBar")?.addEventListener("click", (e) => {
-    const btn = e.target.closest("[data-preset]");
-    if (btn) applyMotionPreset(btn.dataset.preset, false);
+  $("motionModeToggle")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-motion-mode]");
+    if (!btn) return;
+    if (btn.dataset.motionMode === "auto") {
+      applyAutoMotion(false);
+    } else {
+      state.motionMode = "manual";
+      state.autoMotionReason = "";
+      syncMotionPresetUI();
+      toast("🎛 Manual Mode — Preset / Per-Look စိတ်ကြိုက်ရွေးနိုင်ပါပြီ", "info");
+    }
   });
 
-  $("projectTitleInput").addEventListener("input", (e) => (state.projectTitle = e.target.value));
+  $("motionPresetBar")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-preset]");
+    if (btn) applyMotionPreset(btn.dataset.preset, false, false);
+  });
+
+  $("btnAutoColorDna")?.addEventListener("click", () => {
+    const idx = state.activeLookIndex;
+    const url = state.props.blocks[idx]?.imageUrl;
+    if (!url) {
+      toast("အရင်ဆုံး Look ပုံ Upload တင်ပေးပါ။", "error");
+      return;
+    }
+    applyAutoColorDnaForLook(idx, url, true);
+  });
+
+  $("aiTopicInput").addEventListener("input", scheduleAutoMotionRefresh);
+  $("aiModeSelect").addEventListener("change", (e) => {
+    state.props.mode = e.target.value;
+    $("propModeSelect").value = e.target.value;
+    if (state.motionMode === "auto") applyAutoMotion(true);
+    syncLookForm();
+    renderPreview();
+  });
+
+  $("projectTitleInput").addEventListener("input", (e) => {
+    state.projectTitle = e.target.value;
+    scheduleAutoMotionRefresh();
+  });
   $("propModeSelect").addEventListener("change", (e) => {
     state.props.mode = e.target.value;
     $("aiModeSelect").value = e.target.value;
-    syncLayoutsForMode(e.target.value);
+    if (state.motionMode === "auto") {
+      applyAutoMotion(true);
+    }
     syncLookForm();
     renderPreview();
   });
@@ -1173,14 +1481,15 @@ function bindEvents() {
     state.props.fps = Number(e.target.value) === 60 ? 60 : 30;
   });
 
-  const bindPropInput = (id, key) => {
+  const bindPropInput = (id, key, triggersAuto = false) => {
     $(id).addEventListener("input", (e) => {
       state.props[key] = e.target.value;
+      if (triggersAuto) scheduleAutoMotionRefresh();
       renderPreview();
     });
   };
-  bindPropInput("hookTitleInput", "hookTitle");
-  bindPropInput("hookHighlightInput", "hookHighlight");
+  bindPropInput("hookTitleInput", "hookTitle", true);
+  bindPropInput("hookHighlightInput", "hookHighlight", true);
   bindPropInput("hookSubtitleInput", "hookSubtitle");
   bindPropInput("outroQuestionInput", "outroQuestion");
   bindPropInput("outroSubtextInput", "outroSubtext");
@@ -1191,6 +1500,8 @@ function bindEvents() {
     $(id).addEventListener(ev, (e) => {
       fn(curBlock(), e.target.value);
       if (updatesPreset) {
+        state.motionMode = "manual";
+        state.autoMotionReason = "";
         state.activePreset = detectActivePreset(state.props);
         syncMotionPresetUI();
         syncLookForm();
@@ -1238,8 +1549,11 @@ function bindEvents() {
   $("lookPhotoFile").addEventListener("change", (e) => {
     const file = e.target.files?.[0];
     e.target.value = "";
+    if (!file) return;
+    const lookIdx = state.activeLookIndex;
+    applyAutoColorDnaForLook(lookIdx, file, false);
     handleFileUpload(file, "photos", (url) => {
-      curBlock().imageUrl = url;
+      state.props.blocks[lookIdx].imageUrl = url;
       syncLookForm();
       renderPreview();
     });
@@ -1248,8 +1562,9 @@ function bindEvents() {
   $("lookBadPhotoFile").addEventListener("change", (e) => {
     const file = e.target.files?.[0];
     e.target.value = "";
+    const lookIdx = state.activeLookIndex;
     handleFileUpload(file, "photos", (url) => {
-      curBlock().compareBadImageUrl = url;
+      state.props.blocks[lookIdx].compareBadImageUrl = url;
       syncLookForm();
       renderPreview();
     });
@@ -1367,7 +1682,8 @@ function bindEvents() {
       });
       return;
     }
-const stBtn = e.target.closest("[data-cal-status]");
+
+    const stBtn = e.target.closest("[data-cal-status]");
     if (stBtn) {
       const day = Number(stBtn.dataset.calStatus);
       const next = stBtn.dataset.next;
