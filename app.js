@@ -1,6 +1,7 @@
 /**
- * StyleCraft Studio — PWA Main Logic (Audited)
+ * StyleCraft Studio — PWA Main Logic (Audited Final)
  * Auto/Manual Smart Motion Graphics + Edge-Aware Auto Outfit Color DNA Extractor
+ * + Render Jobs Delete & Clear Failed Support
  */
 
 const STORAGE_KEYS = {
@@ -566,7 +567,6 @@ function scheduleAutoMotionRefresh() {
     if (state.motionMode === "auto") applyAutoMotion(true);
   }, 350);
 }
-
 async function apiFetch(path, options = {}) {
   const base = state.apiUrl.replace(/\/+$/, "");
   const headers = {
@@ -651,7 +651,7 @@ async function unlockStudio(apiUrl, pin, silent = false) {
     await Promise.allSettled([loadProjects(), loadCalendar(), loadRenderJobs()]);
     return true;
   } catch (err) {
-        state.pin = "";
+    state.pin = "";
     localStorage.removeItem(STORAGE_KEYS.pin);
     if (!silent) showPinError(err.message || "PIN မမှန်ပါ (သို့) API ချိတ်မရပါ။");
     return false;
@@ -765,9 +765,9 @@ function syncLookForm() {
 
   const needsCompareBox =
     state.props.mode === "do_dont" ||
-    b.entryLayout === "split-scanner" ||
-    b.midLayout === "split-scanner" ||
-    b.detailLayout === "split-scanner";
+    COMPARE_LAYOUTS.has(b.entryLayout) ||
+    COMPARE_LAYOUTS.has(b.midLayout) ||
+    COMPARE_LAYOUTS.has(b.detailLayout);
   $("doDontCompareBox").classList.toggle("hidden", !needsCompareBox);
   $("lookBadImageUrl").value = b.compareBadImageUrl || "";
   $("lookBadLabel").value = b.compareBadLabel || "";
@@ -1095,20 +1095,21 @@ function updateRenderBanner(job) {
   watchBtn.classList.add("hidden");
   dlBtn.classList.add("hidden");
 
-  if (job.status === "queued") {
+  const status = String(job.status || "").toLowerCase();
+  if (status === "queued") {
     if (dot) dot.classList.remove("hidden");
     $("activeRenderText").textContent = "Queued — Waiting for GitHub Actions runner...";
-  } else if (job.status === "rendering") {
+  } else if (status === "rendering") {
     if (dot) dot.classList.remove("hidden");
     $("activeRenderText").textContent = "Rendering 1080×1920 35s MP4 on GitHub Cloud...";
-  } else if (job.status === "done" && job.mp4_url) {
+  } else if (status === "done" && job.mp4_url) {
     if (dot) dot.classList.add("hidden");
     $("activeRenderText").textContent = "✅ MP4 Render ပြီးပါပြီ — ကြည့်ရန်/Download ဆွဲရန် အသင့်!";
     watchBtn.classList.remove("hidden");
     dlBtn.classList.remove("hidden");
     dlBtn.href = job.mp4_url;
     watchBtn.onclick = () => openVideoModal(job.mp4_url, state.projectTitle);
-  } else if (job.status === "failed") {
+  } else if (status === "failed") {
     if (dot) dot.classList.add("hidden");
     $("activeRenderText").textContent = `❌ Render Failed: ${job.error_message || "Check GitHub Actions log"}`;
   }
@@ -1272,7 +1273,6 @@ function renderCalendarGrid() {
     })
     .join("");
 }
-
 // ---------------- RENDER QUEUE & POLLING ----------------
 async function loadRenderJobs() {
   try {
@@ -1280,24 +1280,27 @@ async function loadRenderJobs() {
     state.renderJobs = res.jobs || [];
 
     const activeCount = state.renderJobs.filter((j) =>
-      ["queued", "rendering"].includes(j.status)
+      ["queued", "rendering"].includes(String(j.status || "").toLowerCase())
     ).length;
     const badge = $("renderQueueBadge");
-    badge.textContent = String(activeCount);
-    badge.classList.toggle("hidden", activeCount === 0);
+    if (badge) {
+      badge.textContent = String(activeCount);
+      badge.classList.toggle("hidden", activeCount === 0);
+    }
 
     if (state.trackedJobId) {
       const tracked = state.renderJobs.find((j) => j.id === state.trackedJobId);
       if (tracked) {
         updateRenderBanner(tracked);
-        if (tracked.status === "done") {
+        const st = String(tracked.status || "").toLowerCase();
+        if (st === "done") {
           setStatusPill("rendered");
           state.currentProjectMp4Url = tracked.mp4_url || "";
           state.trackedJobId = null;
           toast("🎉 MP4 Render ပြီးသွားပါပြီ!", "success");
           loadProjects();
           loadCalendar();
-        } else if (tracked.status === "failed") {
+        } else if (st === "failed") {
           setStatusPill(state.currentProjectMp4Url ? "rendered" : "draft");
           state.trackedJobId = null;
           toast("Render မအောင်မြင်ပါ — Renders Tab မှာ Error စစ်ပါ။", "error");
@@ -1323,30 +1326,45 @@ function renderJobsList() {
     return;
   }
 
-  list.innerHTML = state.renderJobs
-    .map((j) => {
-      const proj = state.projects.find((p) => p.id === j.project_id);
-      const title = proj ? proj.title : `Job ${j.id.slice(0, 8)}`;
-      const actions =
-        j.status === "done" && j.mp4_url
-          ? `<button type="button" class="btn btn-sm btn-primary" data-watch-url="${escapeHtml(j.mp4_url)}" data-watch-title="${escapeHtml(title)}">▶ Watch</button>
-             <a class="btn btn-sm btn-secondary" href="${escapeHtml(j.mp4_url)}" target="_blank" rel="noopener" download>⬇ MP4</a>`
+  const failedCount = state.renderJobs.filter(
+    (j) => String(j.status || "").toLowerCase() === "failed"
+  ).length;
+  const clearBarHtml =
+    failedCount > 0
+      ? `<div style="display:flex;justify-content:flex-end;margin-bottom:10px">
+           <button type="button" class="btn btn-sm btn-danger" data-clear-failed="1">🧹 Clear Failed (${failedCount})</button>
+         </div>`
+      : "";
+
+  list.innerHTML =
+    clearBarHtml +
+    state.renderJobs
+      .map((j) => {
+        const proj = state.projects.find((p) => p.id === j.project_id);
+        const jobIdStr = String(j.id || "");
+        const title = proj ? proj.title : `Job ${jobIdStr.slice(0, 8)}`;
+        const statusLower = String(j.status || "").toLowerCase();
+        const watchBtns =
+          statusLower === "done" && j.mp4_url
+            ? `<button type="button" class="btn btn-sm btn-primary" data-watch-url="${escapeHtml(j.mp4_url)}" data-watch-title="${escapeHtml(title)}">▶ Watch</button>
+               <a class="btn btn-sm btn-secondary" href="${escapeHtml(j.mp4_url)}" target="_blank" rel="noopener" download>⬇ MP4</a>`
+            : "";
+        const delBtn = `<button type="button" class="btn btn-sm btn-danger" data-del-job="${escapeHtml(jobIdStr)}" data-del-title="${escapeHtml(title)}" title="Delete Render">🗑</button>`;
+        const errHtml = j.error_message
+          ? `<div class="small" style="color:var(--danger);margin-top:4px">${escapeHtml(j.error_message)}</div>`
           : "";
-      const errHtml = j.error_message
-        ? `<div class="small" style="color:var(--danger);margin-top:4px">${escapeHtml(j.error_message)}</div>`
-        : "";
-      return `
+        return `
         <div class="render-item">
           <div>
             <strong>${escapeHtml(title)}</strong>
-            <span class="status-pill status-${escapeHtml(j.status)}" style="margin-left:8px">${escapeHtml(j.status)}</span>
+            <span class="status-pill status-${escapeHtml(statusLower)}" style="margin-left:8px">${escapeHtml(j.status)}</span>
             <div class="muted small" style="margin-top:4px">Created: ${formatTime(j.created_at)}</div>
             ${errHtml}
           </div>
-          <div class="toolbar-actions">${actions}</div>
+          <div class="toolbar-actions">${watchBtns}${delBtn}</div>
         </div>`;
-    })
-    .join("");
+      })
+      .join("");
 }
 
 function startPolling() {
@@ -1706,9 +1724,69 @@ function bindEvents() {
   });
 
   $("btnRefreshRenders").addEventListener("click", loadRenderJobs);
-  $("rendersList").addEventListener("click", (e) => {
-    const btn = e.target.closest("[data-watch-url]");
-    if (btn) openVideoModal(btn.dataset.watchUrl, btn.dataset.watchTitle);
+  $("rendersList").addEventListener("click", async (e) => {
+    const watchBtn = e.target.closest("[data-watch-url]");
+    if (watchBtn) {
+      openVideoModal(watchBtn.dataset.watchUrl, watchBtn.dataset.watchTitle);
+      return;
+    }
+
+    const delBtn = e.target.closest("[data-del-job]");
+    if (delBtn) {
+      const jobId = delBtn.dataset.delJob;
+      const title = delBtn.dataset.delTitle || "this render";
+      if (!confirm(`"${title}" Render မှတ်တမ်း (+ MP4 ဖိုင်) ကို ဖျက်မှာ သေချာလား?`)) return;
+      delBtn.disabled = true;
+      try {
+        const targetJob = state.renderJobs.find((j) => j.id === jobId);
+        await apiFetch(`/api/render-jobs/${jobId}`, { method: "DELETE" });
+
+        if (state.trackedJobId === jobId) {
+          state.trackedJobId = null;
+          updateRenderBanner(null);
+        }
+        if (targetJob?.mp4_url && targetJob.mp4_url === state.currentProjectMp4Url) {
+          state.currentProjectMp4Url = "";
+          updateRenderBanner(null);
+        }
+
+        state.renderJobs = state.renderJobs.filter((j) => j.id !== jobId);
+        const activeCount = state.renderJobs.filter((j) =>
+          ["queued", "rendering"].includes(String(j.status || "").toLowerCase())
+        ).length;
+        const badge = $("renderQueueBadge");
+        if (badge) {
+          badge.textContent = String(activeCount);
+          badge.classList.toggle("hidden", activeCount === 0);
+        }
+        if (activeCount === 0 && !state.trackedJobId) stopPolling();
+
+        renderJobsList();
+        if (String(targetJob?.status || "").toLowerCase() === "done") loadProjects();
+        toast("Render ဖျက်ပြီးပါပြီ 🗑", "success");
+      } catch (err) {
+        toast(`Delete failed: ${err.message}`, "error");
+        delBtn.disabled = false;
+      }
+      return;
+    }
+
+    const clearBtn = e.target.closest("[data-clear-failed]");
+    if (clearBtn) {
+      if (!confirm("FAILED ဖြစ်ထားတဲ့ Render တွေအကုန် ရှင်းပစ်မှာ သေချာလား?")) return;
+      clearBtn.disabled = true;
+      try {
+        await apiFetch("/api/render-jobs?status=failed", { method: "DELETE" });
+        state.renderJobs = state.renderJobs.filter(
+          (j) => String(j.status || "").toLowerCase() !== "failed"
+        );
+        renderJobsList();
+        toast("Failed Render တွေအကုန် ရှင်းပြီးပါပြီ 🧹", "success");
+      } catch (err) {
+        toast(`Clear failed: ${err.message}`, "error");
+        clearBtn.disabled = false;
+      }
+    }
   });
 
   $("btnCloseVideoModal").addEventListener("click", closeVideoModal);
@@ -1728,3 +1806,4 @@ function init() {
 }
 
 document.addEventListener("DOMContentLoaded", init);
+
