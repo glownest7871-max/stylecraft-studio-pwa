@@ -29,12 +29,16 @@ const VALID_LAYOUTS = new Set([
   "bento-grid",
   "film-polaroid",
   "blueprint-hud",
+  "dynamic-island-os",
+  "hyper-kinetic-swiss",
 ]);
 const COMPARE_LAYOUTS = new Set([
   "split-scanner",
   "3d-card-flip",
   "film-polaroid",
   "blueprint-hud",
+  "dynamic-island-os",
+  "hyper-kinetic-swiss",
 ]);
 const VALID_TEXT_MOTIONS = new Set([
   "mask-slide-up",
