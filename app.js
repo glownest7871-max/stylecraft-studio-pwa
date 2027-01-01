@@ -1,7 +1,7 @@
 /**
  * StyleCraft Studio — PWA Main Logic (Audited Final)
  * Auto/Manual Smart Motion Graphics + Edge-Aware Auto Outfit Color DNA Extractor
- * + Render Jobs Delete & Clear Failed Support
+ * + Manual Spotlight Live Zoom Preview + Render Jobs Delete & Clear Failed Support
  */
 
 const STORAGE_KEYS = {
@@ -66,6 +66,8 @@ const state = {
   activePreset: "dynamic_mix",
   autoMotionReason: "",
   safeZoneVisible: false,
+  spotlightZoomPreview: false,
+  manualSpotlightSet: [false, false, false],
   currentProjectId: null,
   currentProjectStatus: "draft",
   currentProjectMp4Url: "",
@@ -370,7 +372,6 @@ async function applyAutoColorDnaForLook(lookIndex, source, showToast = false) {
     return false;
   }
 }
-
 function normalizeProps(raw) {
   const def = window.STYLECRAFT_DEFAULTS.createDefaultProps();
   if (!raw || typeof raw !== "object") return def;
@@ -571,6 +572,7 @@ function scheduleAutoMotionRefresh() {
     if (state.motionMode === "auto") applyAutoMotion(true);
   }, 350);
 }
+
 async function apiFetch(path, options = {}) {
   const base = state.apiUrl.replace(/\/+$/, "");
   const headers = {
@@ -664,7 +666,6 @@ async function unlockStudio(apiUrl, pin, silent = false) {
     btn.textContent = "Unlock Studio";
   }
 }
-
 function switchView(viewName) {
   state.currentView = viewName;
   document.querySelectorAll(".nav-btn").forEach((b) => {
@@ -847,7 +848,32 @@ function renderPreview() {
     const showSplit =
       Boolean(b.compareBadImageUrl) &&
       (p.mode === "do_dont" || COMPARE_LAYOUTS.has(b.entryLayout));
-    hintText = `FX: ${b.entryLayout} → ${b.midLayout}`;
+    const isManualSet = Boolean(state.manualSpotlightSet?.[idx]);
+    const isZoomOn = !showSplit && state.spotlightZoomPreview;
+    hintText = isManualSet
+      ? `FX: ${b.entryLayout} → ${b.midLayout} • 🎯 (${sp.x}, ${sp.y})`
+      : `⚠️ Spotlight မချိန်ရသေး — ပုံပေါ်ထောက်ချိန်ပါ`;
+
+    const zoomStyle = isZoomOn
+      ? `object-position:50% ${b.cropY}%;transform-origin:${sp.x * 100}% ${sp.y * 100}%;transform:scale(${sp.zoom});transition:transform 0.25s ease;`
+      : `object-position:50% ${b.cropY}%;transition:transform 0.25s ease;`;
+
+    const vignetteHtml = isZoomOn
+      ? `<div style="position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at ${sp.x * 100}% ${sp.y * 100}%, transparent 18%, rgba(0,0,0,0.72) 60%);"></div>`
+      : "";
+
+    const warnBadgeHtml =
+      !showSplit && !isManualSet
+        ? `<div style="position:absolute;top:10px;left:10px;z-index:5;background:rgba(245,158,11,0.92);color:#111;font-size:10px;font-weight:800;padding:4px 8px;border-radius:999px;pointer-events:none;box-shadow:0 4px 12px rgba(0,0,0,0.4);">⚠️ Tap to Set Spotlight</div>`
+        : "";
+
+    const zoomToggleHtml = !showSplit
+      ? `<button type="button" id="pvZoomToggleBtn" style="position:absolute;top:10px;right:10px;z-index:6;background:${
+          isZoomOn ? "#FF6B1A" : "rgba(15,15,20,0.82)"
+        };color:#FFF;border:1px solid rgba(255,255,255,0.28);font-size:10px;font-weight:800;padding:4px 9px;border-radius:999px;cursor:pointer;">🎯 Zoom: ${
+          isZoomOn ? "ON" : "OFF"
+        }</button>`
+      : "";
 
     const photoHtml = showSplit
       ? `
@@ -862,7 +888,10 @@ function renderPreview() {
           </div>
         </div>`
       : `
-        <img class="pv-look-photo" src="${escapeHtml(b.imageUrl)}" style="object-position:50% ${b.cropY}%" alt="" />
+        <img class="pv-look-photo" src="${escapeHtml(b.imageUrl)}" style="${zoomStyle}" alt="" />
+        ${vignetteHtml}
+        ${warnBadgeHtml}
+        ${zoomToggleHtml}
         <div class="pv-spotlight-ring" style="left:${sp.x * 100}%;top:${sp.y * 100}%"></div>
         <div class="pv-spotlight-label" style="left:${sp.x * 100}%;top:${sp.y * 100}%">${escapeHtml(sp.calloutLabel)}</div>`;
 
@@ -890,6 +919,15 @@ function renderPreview() {
   const hintEl = $("spotlightHint");
   if (hintEl) hintEl.textContent = hintText;
 
+  const zoomBtn = $("pvZoomToggleBtn");
+  if (zoomBtn) {
+    zoomBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      state.spotlightZoomPreview = !state.spotlightZoomPreview;
+      renderPreview();
+    });
+  }
+
   const tapArea = $("pvPhotoTapArea");
   if (tapArea && ["0", "1", "2"].includes(state.currentScene)) {
     const idx = Number(state.currentScene);
@@ -899,19 +937,20 @@ function renderPreview() {
       (state.props.mode === "do_dont" || COMPARE_LAYOUTS.has(b?.entryLayout));
     if (!isSplit) {
       tapArea.addEventListener("click", (e) => {
+        if (e.target.closest("#pvZoomToggleBtn")) return;
         const rect = tapArea.getBoundingClientRect();
         const x = Number(clamp((e.clientX - rect.left) / rect.width, 0.1, 0.9, 0.5).toFixed(2));
         const y = Number(clamp((e.clientY - rect.top) / rect.height, 0.1, 0.9, 0.48).toFixed(2));
         state.props.blocks[idx].spotlight.x = x;
         state.props.blocks[idx].spotlight.y = y;
+        state.manualSpotlightSet[idx] = true;
         if (state.activeLookIndex === idx) syncLookForm();
         renderPreview();
-        toast(`Spotlight set (${x}, ${y})`);
+        toast(`Look 0${idx + 1} Spotlight ချိန်ပြီး (${x}, ${y}) 🎯`, "success");
       });
     }
   }
 }
-
 async function handleFileUpload(file, folder, onSuccess) {
   if (!file) return;
   toast(`Uploading ${file.name}...`);
@@ -963,7 +1002,10 @@ async function handleGenerateAI() {
       target.colorDots = aiBlk.colorDots || target.colorDots;
       target.compareBadLabel = aiBlk.compareBadLabel || target.compareBadLabel;
       target.compareGoodLabel = aiBlk.compareGoodLabel || target.compareGoodLabel;
-      target.spotlight = { ...target.spotlight, ...(aiBlk.spotlight || {}) };
+      const aiSp = aiBlk.spotlight || {};
+      target.spotlight = state.manualSpotlightSet[i]
+        ? { ...target.spotlight, calloutLabel: aiSp.calloutLabel || target.spotlight.calloutLabel }
+        : { ...target.spotlight, ...aiSp };
     });
 
     state.props = normalizeProps(state.props);
@@ -1058,6 +1100,19 @@ async function triggerRender() {
     return;
   }
 
+  const unsetLooks = [0, 1, 2]
+    .filter((i) => !state.manualSpotlightSet[i])
+    .map((i) => `Look 0${i + 1}`);
+  if (unsetLooks.length > 0) {
+    const ok = confirm(
+      `${unsetLooks.join(", ")} မှာ Spotlight နေရာ Manual မချိန်ရသေးပါ (ပုံအလယ်ကိုပဲ Zoom ဝင်သွားနိုင်ပါတယ်)။\n\nဒီအတိုင်း Render ဆွဲမှာလား?`
+    );
+    if (!ok) {
+      selectSubTab(`look-${[0, 1, 2].find((i) => !state.manualSpotlightSet[i])}`);
+      return;
+    }
+  }
+
   const btn = $("btnRenderVideo");
   btn.disabled = true;
   btn.textContent = "⏳ Starting...";
@@ -1125,6 +1180,8 @@ function resetEditorToNew(opts = {}) {
   state.activeCalendarDay = opts.calendarDay || null;
   state.projectTitle = opts.title || "New Fashion Commercial";
   state.props = window.STYLECRAFT_DEFAULTS.createDefaultProps();
+  state.spotlightZoomPreview = false;
+  state.manualSpotlightSet = [false, false, false];
   if (opts.mode && VALID_MODES.has(opts.mode)) {
     state.props.mode = opts.mode;
   }
@@ -1147,6 +1204,8 @@ function loadProjectIntoEditor(proj, calendarDay = null) {
   state.activeCalendarDay = calendarDay;
   state.projectTitle = proj.title || "Untitled Project";
   state.props = normalizeProps(proj.props_json);
+  state.spotlightZoomPreview = false;
+  state.manualSpotlightSet = [true, true, true];
   state.activePreset = detectActivePreset(state.props);
   state.motionMode = "manual";
   state.autoMotionReason = "";
@@ -1552,10 +1611,12 @@ function bindEvents() {
   bindLook("spotCalloutLabel", (b, v) => (b.spotlight.calloutLabel = v));
   bindLook("spotX", (b, v) => {
     b.spotlight.x = Number(v);
+    state.manualSpotlightSet[state.activeLookIndex] = true;
     $("spotXVal").textContent = Number(v).toFixed(2);
   });
   bindLook("spotY", (b, v) => {
     b.spotlight.y = Number(v);
+    state.manualSpotlightSet[state.activeLookIndex] = true;
     $("spotYVal").textContent = Number(v).toFixed(2);
   });
   bindLook("spotZoom", (b, v) => {
@@ -1576,6 +1637,10 @@ function bindEvents() {
     applyAutoColorDnaForLook(lookIdx, file, false);
     handleFileUpload(file, "photos", (url) => {
       state.props.blocks[lookIdx].imageUrl = url;
+      if (state.props.blocks[lookIdx].cropY >= 15) {
+        state.props.blocks[lookIdx].cropY = 5;
+      }
+      state.manualSpotlightSet[lookIdx] = false;
       syncLookForm();
       renderPreview();
     });
@@ -1810,4 +1875,3 @@ function init() {
 }
 
 document.addEventListener("DOMContentLoaded", init);
-
