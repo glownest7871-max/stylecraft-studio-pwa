@@ -7,7 +7,7 @@ window.STYLECRAFT_DEFAULTS = {
   MOTION_PRESETS: {
     dynamic_mix: {
       label: "🎲 Dynamic Mix",
-      desc: "Look 1–3 တစ်ခုချင်းစီ Motion Style မတူအောင် ရောစပ်ပြသမည် (DO/DON'T တွင် Flip + Polaroid + Blueprint)",
+      desc: "Look 1–3 တစ်ခုချင်းစီ Motion Style မတူအောင် ရောစပ်ပြသမည် (1/3 မျဉ်းများ မပါဘဲ Clean Fashion စတိုင်)",
       blocks: [
         {
           entryLayout: "magazine-editorial",
@@ -18,7 +18,7 @@ window.STYLECRAFT_DEFAULTS = {
         },
         {
           entryLayout: "3d-card-flip",
-          midLayout: "blueprint-hud",
+          midLayout: "3d-tilt-float",
           detailLayout: "zoom-spotlight",
           textMotion: "highlight-box",
           transitionIn: "whip-pan-blur",
@@ -47,7 +47,7 @@ window.STYLECRAFT_DEFAULTS = {
           transitionIn: "whip-pan-blur",
         },
         {
-          entryLayout: "blueprint-hud",
+          entryLayout: "split-scanner",
           midLayout: "bento-grid",
           detailLayout: "zoom-spotlight",
           textMotion: "blur-3d-flip",
@@ -165,7 +165,7 @@ window.STYLECRAFT_DEFAULTS = {
     },
     blueprint: {
       label: "📐 Blueprint HUD",
-      desc: "1/3 : 2/3 Proportion တိုင်းတာချက် Ruler + Viewfinder + Target Line Tech စတိုင်",
+      desc: "အရပ်ပုသူ/Proportion ဗီဒီယိုများအတွက် 1/3 : 2/3 တိုင်းတာချက် Ruler + Viewfinder Tech စတိုင်",
       blocks: [
         {
           entryLayout: "blueprint-hud",
@@ -192,7 +192,7 @@ window.STYLECRAFT_DEFAULTS = {
     },
     scanner: {
       label: "⚡ Split Scanner",
-      desc: "Classic ဘယ်မှညာ Scanner မျဉ်းဆွဲပြောင်း + 1/3 Waistline Guide စတိုင်",
+      desc: "Classic ဘယ်မှညာ Scanner မျဉ်းဆွဲပြောင်း စတိုင်",
       blocks: [
         {
           entryLayout: "split-scanner",
@@ -220,100 +220,83 @@ window.STYLECRAFT_DEFAULTS = {
   },
 
   pickAutoMotionPreset(topicText, mode, props) {
-    // Prioritize actual user Topic + Hook first so default placeholder blocks never override it
     const primaryText = `${topicText || ""} ${props?.hookTitle || ""} ${props?.hookHighlight || ""}`.toLowerCase();
-    const blocksText = (props?.blocks || [])
-      .map((b) => `${b.title || ""} ${b.vibeTag || ""}`)
-      .join(" ")
-      .toLowerCase();
+    const has = (re) => re.test(primaryText);
 
-    const matchByText = (text) => {
-      const has = (re) => re.test(text);
+    // Strictly detect short-height / body-proportion topics (won't false-trigger on "short sleeve" or "cropped jacket")
+    const isHeightProportion = has(
+      /1\/3|2\/3|proportion|ratio|5'[0-6]|5’[0-6]|5ft|short\s*(guy|men|man|frame|height)|height|အရပ်|ပုမသွား|ပုတဲ့|ပုသူ|အချိုး|ရှည်စေ/
+    );
 
-      // 1. DO vs DON'T mode: ALWAYS choose compare-capable motion styles
-      if (mode === "do_dont") {
-        if (has(/1\/3|2\/3|proportion|rule|ratio|hem|rise|seam|ချုပ်ရိုး|တိုင်း|အချိုး/)) {
-          return {
-            presetKey: "dynamic_mix",
-            reason: "Do/Don't Proportion ခေါင်းစဉ်ဖြစ်လို့ Flip + Polaroid + Blueprint ၃ မျိုး Compare Auto ရွေးပေးထားပါတယ်",
-          };
-        }
-        if (has(/street|vintage|denim|cargo|baggy|hoodie|oversized|sneaker|casual/)) {
-          return {
-            presetKey: "polaroid",
-            reason: "Street / Casual Do-vs-Don't ခေါင်းစဉ်ဖြစ်လို့ 35mm Polaroid Swap ကို Auto ရွေးပေးထားပါတယ်",
-          };
-        }
-        if (has(/contrast|scanner|\bvs\b|ကွာခြား|ဘာကွာ/)) {
-          return {
-            presetKey: "scanner",
-            reason: "တိုက်ရိုက်နှိုင်းယှဉ်ပြမယ့် Do/Don't ခေါင်းစဉ်ဖြစ်လို့ Split Scanner ကို Auto ရွေးပေးထားပါတယ်",
-          };
-        }
-        return null;
-      }
-
-      // 2. ZOOM DETAIL mode: Fit / technical breakdown styles
-      if (mode === "zoom_detail") {
-        if (has(/color|earth|tone|palette|sneaker|watch|belt|bag|accessor|ဖိနပ်|နာရီ|ခါးပတ်|အရောင်/)) {
-          return {
-            presetKey: "bento",
-            reason: "Detail & Accessory ခေါင်းစဉ်ဖြစ်လို့ Bento Grid + Color DNA ကို Auto ရွေးပေးထားပါတယ်",
-          };
-        }
-        return null;
-      }
-
-      // 3. WARDROBE 3 LOOKS mode: Match vibe to topic keywords
-      if (has(/date|dinner|office|old money|luxury|classy|smart|suit|polo|linen|striped|ရုံး|သင်တန်း|ဈေးကြီး/)) {
-        return {
-          presetKey: "editorial",
-          reason: "Smart / Date / Old Money ခေါင်းစဉ်ဖြစ်လို့ Magazine Editorial စတိုင်ကို Auto ရွေးပေးထားပါတယ်",
-        };
-      }
-      if (has(/color|earth|monochrome|navy|olive|beige|charcoal|burgundy|capsule|combo|tone|အရောင်|အတွဲ/)) {
-        return {
-          presetKey: "bento",
-          reason: "Color Combo / Capsule ခေါင်းစဉ်ဖြစ်လို့ Bento Grid + Color DNA ကို Auto ရွေးပေးထားပါတယ်",
-        };
-      }
-      if (has(/street|weekend|night|denim|hoodie|cargo|travel|gym|athleisure|ညဈေး|ခရီး|မိုး/)) {
-        return {
-          presetKey: "polaroid",
-          reason: "Street / Weekend / Casual ခေါင်းစဉ်ဖြစ်လို့ 35mm Polaroid စတိုင်ကို Auto ရွေးပေးထားပါတယ်",
-        };
-      }
-      if (has(/proportion|1\/3|5'4|5’4|height|cropped|အရပ်|ခါးတို/)) {
+    // 1. DO vs DON'T mode
+    if (mode === "do_dont") {
+      if (isHeightProportion) {
         return {
           presetKey: "blueprint",
-          reason: "အရပ်မြင့်စေမယ့် Proportion / Cropped Fit ခေါင်းစဉ်ဖြစ်လို့ Blueprint HUD ကို Auto ရွေးပေးထားပါတယ်",
+          reason: "အရပ်/Proportion Do-vs-Don't ခေါင်းစဉ်ဖြစ်လို့ 1/3 Blueprint HUD ကို Auto ရွေးပေးထားပါတယ်",
         };
       }
-      return null;
-    };
-
-    const primaryMatch = matchByText(primaryText);
-    if (primaryMatch) return primaryMatch;
-
-    if (mode === "do_dont") {
+      if (has(/street|vintage|denim|cargo|baggy|hoodie|oversized|sneaker|casual/)) {
+        return {
+          presetKey: "polaroid",
+          reason: "Street / Casual Do-vs-Don't ခေါင်းစဉ်ဖြစ်လို့ 35mm Polaroid Swap ကို Auto ရွေးပေးထားပါတယ်",
+        };
+      }
+      if (has(/contrast|scanner|\bvs\b|ကွာခြား|ဘာကွာ/)) {
+        return {
+          presetKey: "scanner",
+          reason: "တိုက်ရိုက်နှိုင်းယှဉ်ပြမယ့် Do/Don't ခေါင်းစဉ်ဖြစ်လို့ Split Scanner ကို Auto ရွေးပေးထားပါတယ်",
+        };
+      }
       return {
         presetKey: "dynamic_mix",
-        reason: "Do/Don't Mode ဖြစ်လို့ DON'T→DO ပုံ ၂ ပုံလုံးပြမယ့် Dynamic Mix (Flip + Polaroid + Blueprint) ကို Auto ရွေးပေးထားပါတယ်",
-      };
-    }
-    if (mode === "zoom_detail") {
-      return {
-        presetKey: "blueprint",
-        reason: "Fit Detail Breakdown ခေါင်းစဉ်ဖြစ်လို့ Blueprint HUD + Proportion Guide ကို Auto ရွေးပေးထားပါတယ်",
+        reason: "Do/Don't Mode ဖြစ်လို့ Flip + Polaroid + Scanner ၃ မျိုး Compare Dynamic Mix ကို Auto ရွေးပေးထားပါတယ်",
       };
     }
 
-    const fallbackMatch = matchByText(blocksText);
-    if (fallbackMatch) return fallbackMatch;
+    // 2. ZOOM DETAIL mode
+    if (mode === "zoom_detail") {
+      if (isHeightProportion) {
+        return {
+          presetKey: "blueprint",
+          reason: "အရပ်/Proportion Detail ခေါင်းစဉ်ဖြစ်လို့ 1/3 Blueprint HUD ကို Auto ရွေးပေးထားပါတယ်",
+        };
+      }
+      return {
+        presetKey: "bento",
+        reason: "Fit Detail Breakdown ခေါင်းစဉ်ဖြစ်လို့ Bento Grid + Color DNA ကို Auto ရွေးပေးထားပါတယ်",
+      };
+    }
+
+    // 3. WARDROBE 3 LOOKS mode
+    if (isHeightProportion) {
+      return {
+        presetKey: "blueprint",
+        reason: "အရပ်ပုသူ/Proportion ခေါင်းစဉ်ဖြစ်လို့ 1/3 Blueprint HUD ကို Auto ရွေးပေးထားပါတယ်",
+      };
+    }
+    if (has(/date|dinner|office|old money|luxury|classy|suit|polo|linen|striped|ရုံး|သင်တန်း|ဈေးကြီး/)) {
+      return {
+        presetKey: "editorial",
+        reason: "Smart / Date / Old Money ခေါင်းစဉ်ဖြစ်လို့ Magazine Editorial စတိုင်ကို Auto ရွေးပေးထားပါတယ်",
+      };
+    }
+    if (has(/color|earth|monochrome|navy|olive|beige|charcoal|burgundy|capsule|combo|tone|အရောင်|အတွဲ/)) {
+      return {
+        presetKey: "bento",
+        reason: "Color Combo / Capsule ခေါင်းစဉ်ဖြစ်လို့ Bento Grid + Color DNA ကို Auto ရွေးပေးထားပါတယ်",
+      };
+    }
+    if (has(/street|weekend|night|denim|hoodie|cargo|travel|gym|athleisure|ညဈေး|ခရီး|မိုး/)) {
+      return {
+        presetKey: "polaroid",
+        reason: "Street / Weekend / Casual ခေါင်းစဉ်ဖြစ်လို့ 35mm Polaroid စတိုင်ကို Auto ရွေးပေးထားပါတယ်",
+      };
+    }
 
     return {
       presetKey: "dynamic_mix",
-      reason: "3 Looks ခေါင်းစဉ်အတွက် Look 1–3 မတူညီတဲ့ Dynamic Mix စတိုင်ကို Auto ရွေးပေးထားပါတယ်",
+      reason: "3 Looks Outfit ခေါင်းစဉ်အတွက် 1/3 မျဉ်းမပါတဲ့ Clean Dynamic Mix (Magazine + Flip + Polaroid + Bento) ကို Auto ရွေးပေးထားပါတယ်",
     };
   },
 
@@ -331,12 +314,12 @@ window.STYLECRAFT_DEFAULTS = {
           badge: "LOOK 01",
           title: "Clean Smart Casual",
           highlightWord: "Smart",
-          tip: "Polo အဖြူကို ခါးထဲထည့်ဝတ်ရင် ခြေထောက်ပိုရှည်သလို မြင်ရတယ်",
+          tip: "Polo အဖြူကို ခါးထဲထည့်ဝတ်ရင် သပ်ရပ်ပြီး ကြည့်ကောင်းသွားမယ်",
           vibeTag: "COFFEE & OFFICE",
           imageUrl:
             "https://images.unsplash.com/photo-1617137984095-74e4e5e3613f?w=1080&q=85",
           compareBadLabel: "DON'T: ရှည်လွန်းတဲ့အင်္ကျီ",
-          compareGoodLabel: "DO: 1/3 Tuck-In Fit",
+          compareGoodLabel: "DO: Clean Tuck-In Fit",
           cropY: 20,
           colorDots: ["#141414", "#F8F8F8", "#C8A97E"],
           entryLayout: "magazine-editorial",
@@ -348,7 +331,7 @@ window.STYLECRAFT_DEFAULTS = {
             x: 0.5,
             y: 0.48,
             zoom: 1.75,
-            calloutLabel: "1/3 Top : 2/3 Leg Ratio",
+            calloutLabel: "Clean Tuck-In Fit",
           },
         },
         {
@@ -356,7 +339,7 @@ window.STYLECRAFT_DEFAULTS = {
           badge: "LOOK 02",
           title: "Cropped Jacket Street",
           highlightWord: "Cropped",
-          tip: "ခါးတို Jacket နဲ့ တွဲဝတ်လိုက်ရင် ပခုံးကျယ်ပြီး အရပ်ပိုမြင့်သွားမယ်",
+          tip: "ခါးတို Jacket နဲ့ တွဲဝတ်လိုက်ရင် ပခုံးကျယ်ပြီး သပ်ရပ်သွားမယ်",
           vibeTag: "NIGHT OUT",
           imageUrl:
             "https://images.unsplash.com/photo-1552374196-1ab2a1c593e8?w=1080&q=85",
@@ -365,7 +348,7 @@ window.STYLECRAFT_DEFAULTS = {
           cropY: 18,
           colorDots: ["#0F0F0F", "#3A3A3A", "#FF6B1A"],
           entryLayout: "3d-card-flip",
-          midLayout: "blueprint-hud",
+          midLayout: "3d-tilt-float",
           detailLayout: "zoom-spotlight",
           textMotion: "highlight-box",
           transitionIn: "whip-pan-blur",
@@ -488,3 +471,4 @@ window.STYLECRAFT_DEFAULTS = {
     status: "planned",
   })),
 };
+
