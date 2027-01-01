@@ -216,6 +216,8 @@
                     <button type="button" class="filter-btn" data-preset="polaroid">🎞 35mm Polaroid</button>
                     <button type="button" class="filter-btn" data-preset="blueprint">📐 Blueprint HUD</button>
                     <button type="button" class="filter-btn" data-preset="scanner">⚡ Split Scanner</button>
+                    <button type="button" class="filter-btn" data-preset="dynamic_island">📱 Dynamic Island OS</button>
+                    <button type="button" class="filter-btn" data-preset="hyper_swiss">⚡ Hyper-Kinetic Swiss</button>
                   </div>
                   <p id="motionPresetDesc" class="muted small" style="margin:4px 0 0">
                     🤖 Auto Mode: ခေါင်းစဉ်နဲ့ Video Mode အလိုက် အလိုက်ဖက်ဆုံး Motion Graphics ကို အလိုအလျောက် ရွေးပေးပါမယ်
@@ -280,7 +282,7 @@
                 <!-- Do vs Don't extra compare image -->
                 <div id="doDontCompareBox" class="compare-box hidden">
                   <div class="card-head">
-                    <strong>❌ DON'T Comparison Photo (Scanner / 3D Flip / Polaroid / Blueprint)</strong>
+                    <strong>❌ DON'T Comparison Photo (Scanner / 3D Flip / Polaroid / Blueprint / OS / Swiss)</strong>
                     <label class="btn btn-sm btn-secondary upload-label">
                       📷 Upload Bad Fit
                       <input id="lookBadPhotoFile" type="file" accept="image/*" hidden />
@@ -365,16 +367,18 @@
               </div>
 
               <details class="card fx-details">
-                <summary>⚡ Modular Animation FX Overrides (10 Styles)</summary>
+                <summary>⚡ Modular Animation FX Overrides (12 Styles)</summary>
                 <div class="fx-body">
                   <div class="row-3">
                     <div class="field-group">
                       <label for="fxEntryLayout">Beat 1 — Entry Layout</label>
                       <select id="fxEntryLayout">
+                        <option value="dynamic-island-os">📱 Dynamic Island OS (DO/DON'T)</option>
+                        <option value="hyper-kinetic-swiss">⚡ Hyper-Kinetic Swiss (DO/DON'T)</option>
                         <option value="3d-card-flip">🔄 3D Card Flip (DO/DON'T)</option>
                         <option value="magazine-editorial">📰 Magazine Editorial</option>
                         <option value="bento-grid">🧩 Bento Grid Breakdown</option>
-                        <option value="film-polaroid">🎞 35mm Film &amp; Polaroid (DO/DON'T)</option>
+                       <option value="film-polaroid">🎞 35mm Film &amp; Polaroid (DO/DON'T)</option>
                         <option value="blueprint-hud">📐 Blueprint HUD (DO/DON'T)</option>
                         <option value="split-scanner">⚡ Split Scanner (DO/DON'T)</option>
                         <option value="rounded-card-blur">Rounded Card Blur</option>
@@ -386,6 +390,8 @@
                     <div class="field-group">
                       <label for="fxMidLayout">Beat 2 — Mid Layout</label>
                       <select id="fxMidLayout">
+                        <option value="dynamic-island-os">📱 Dynamic Island OS</option>
+                        <option value="hyper-kinetic-swiss">⚡ Hyper-Kinetic Swiss</option>
                         <option value="bento-grid">🧩 Bento Grid Breakdown</option>
                         <option value="magazine-editorial">📰 Magazine Editorial</option>
                         <option value="3d-card-flip">🔄 3D Card Flip</option>
@@ -402,6 +408,8 @@
                       <label for="fxDetailLayout">Beat 3 — Detail Layout</label>
                       <select id="fxDetailLayout">
                         <option value="zoom-spotlight">🎯 Zoom Spotlight</option>
+                        <option value="dynamic-island-os">📱 Dynamic Island OS</option>
+                        <option value="hyper-kinetic-swiss">⚡ Hyper-Kinetic Swiss</option>
                         <option value="bento-grid">🧩 Bento Grid Breakdown</option>
                         <option value="blueprint-hud">📐 Blueprint HUD</option>
                         <option value="magazine-editorial">📰 Magazine Editorial</option>
