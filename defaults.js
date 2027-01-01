@@ -217,6 +217,60 @@ window.STYLECRAFT_DEFAULTS = {
         },
       ],
     },
+    dynamic_island: {
+      label: "📱 Dynamic Island OS",
+      desc: "Apple Keynote / iOS Dynamic Island Pill + Glassmorphic UI Card စတိုင် (DO/DON'T ပါ ရသည်)",
+      blocks: [
+        {
+          entryLayout: "dynamic-island-os",
+          midLayout: "bento-grid",
+          detailLayout: "zoom-spotlight",
+          textMotion: "mask-slide-up",
+          transitionIn: "clean-editorial-wipe",
+        },
+        {
+          entryLayout: "dynamic-island-os",
+          midLayout: "3d-tilt-float",
+          detailLayout: "zoom-spotlight",
+          textMotion: "highlight-box",
+          transitionIn: "zoom-motion-blur",
+        },
+        {
+          entryLayout: "dynamic-island-os",
+          midLayout: "bento-grid",
+          detailLayout: "zoom-spotlight",
+          textMotion: "blur-3d-flip",
+          transitionIn: "light-leak-flash",
+        },
+      ],
+    },
+    hyper_swiss: {
+      label: "⚡ Hyper-Kinetic Swiss",
+      desc: "Linear.app / Swiss Architectural Grid + Kinetic Ticker + Color DNA Rail စတိုင် (DO/DON'T ပါ ရသည်)",
+      blocks: [
+        {
+          entryLayout: "hyper-kinetic-swiss",
+          midLayout: "bento-grid",
+          detailLayout: "zoom-spotlight",
+          textMotion: "kinetic-word-pop",
+          transitionIn: "whip-pan-blur",
+        },
+        {
+          entryLayout: "hyper-kinetic-swiss",
+          midLayout: "dynamic-island-os",
+          detailLayout: "zoom-spotlight",
+          textMotion: "highlight-box",
+          transitionIn: "micro-camera-shake",
+        },
+        {
+          entryLayout: "hyper-kinetic-swiss",
+          midLayout: "blueprint-hud",
+          detailLayout: "zoom-spotlight",
+          textMotion: "mask-slide-up",
+          transitionIn: "clean-editorial-wipe",
+        },
+      ],
+    },
   },
 
   pickAutoMotionPreset(topicText, mode, props) {
@@ -291,6 +345,18 @@ window.STYLECRAFT_DEFAULTS = {
       return {
         presetKey: "polaroid",
         reason: "Street / Weekend / Casual ခေါင်းစဉ်ဖြစ်လို့ 35mm Polaroid စတိုင်ကို Auto ရွေးပေးထားပါတယ်",
+      };
+    }
+    if (has(/minimal|clean[\s-]*fit|all[\s-]*black|korean|essential|must[\s-]*have|basic|smart|မရှိမဖြစ်/)) {
+      return {
+        presetKey: "dynamic_island",
+        reason: "Clean / Minimal / Modern ခေါင်းစဉ်ဖြစ်လို့ Dynamic Island OS စတိုင်ကို Auto ရွေးပေးထားပါတယ်",
+      };
+    }
+    if (has(/rule|guide|jacket|outerwear|sneaker|footwear|watch|accessories|swiss|tech|cyber|ချက်/)) {
+      return {
+        presetKey: "hyper_swiss",
+        reason: "Style Rules / Gear Breakdown ခေါင်းစဉ်ဖြစ်လို့ Hyper-Kinetic Swiss စတိုင်ကို Auto ရွေးပေးထားပါတယ်",
       };
     }
 
@@ -452,7 +518,7 @@ window.STYLECRAFT_DEFAULTS = {
     ["Do vs Don't", "Belt ခေါင်းကြီးလွန်းတာ vs Minimal Buckle", "do_dont"],
     ["Details", "Jean ဘောင်းဘီ ခေါက်ဝတ်နည်း (Cuffing) ၃ မျိုး", "zoom_detail"],
     ["Wardrobe", "Linen Shirt အဖြူနဲ့ Summer Clean ၃ စတိုင်", "wardrobe_3looks"],
-    ["Do vs Don't", "Baggy Fit ဝတ်ချင်တဲ့ 5'4'' တွေ သိထားရမယ့် ၃ ချက်", "do_dont"],
+        ["Do vs Don't", "Baggy Fit ဝတ်ချင်တဲ့ 5'4'' တွေ သိထားရမယ့် ၃ ချက်", "do_dont"],
     ["Color Combo", "All-White / Off-White Clean Aesthetic ၃ တွဲ", "wardrobe_3looks"],
     ["Details", "Crossbody Bag vs Tote Bag — ခန္ဓာကိုယ်နဲ့လိုက်မယ့် Size", "zoom_detail"],
     ["Weekend", "Gym ကနေ Coffee Shop တန်းသွားလို့ရမယ့် Athleisure ၃ စတိုင်", "wardrobe_3looks"],
@@ -471,4 +537,3 @@ window.STYLECRAFT_DEFAULTS = {
     status: "planned",
   })),
 };
-
